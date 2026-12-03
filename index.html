@@ -215,6 +215,26 @@ function refreshLists(){
   il.innerHTML=[...items.values()].sort((a,b)=>a.name.localeCompare(b.name,"id")).map(x=>`<option value="${esc(x.name)}" label="${esc([x.spec,x.unit,x.price!==""&&x.price!=null?rupiah(x.price):"",x.type].filter(Boolean).join(" • "))}">${esc([x.spec,x.unit,x.price!==""&&x.price!=null?rupiah(x.price):"",x.type].filter(Boolean).join(" • "))}</option>`).join("");
   ["allType","teacherType"].forEach(id=>{$("#"+id).innerHTML='<option value="">Semua jenis</option>'+TYPES.filter(x=>x!=="Belum Ditentukan").map(x=>`<option>${esc(x)}</option>`).join("")})
 }
+function typeOptions(selected="Belum Ditentukan"){return TYPES.map(x=>`<option value="${esc(x)}" ${x===selected?"selected":""}>${esc(x)}</option>`).join("")}
+function unitOptions(selected=""){let vals=["",...new Set([...(settings.units||[]),...rows.map(r=>r.unit).filter(Boolean)])];return vals.map(x=>`<option value="${esc(x)}" ${x===selected?"selected":""}>${x?esc(x):"—"}</option>`).join("")}
+function quickRow(){
+  const d=document.createElement("div");
+  d.className="qrow";
+  d.dataset.id=uid();
+  d.innerHTML=`
+    <div><label>Jenis Usulan</label><select class="qt">${typeOptions()}</select></div>
+    <div class="autocomplete-wrap"><label>Barang/Jasa *</label><input class="qn" autocomplete="off" placeholder="Ketik nama barang/jasa"><div class="suggestions"></div></div>
+    <div><label>Spesifikasi</label><input class="qs" placeholder="Spesifikasi"></div>
+    <div><label>Volume</label><input class="qv" type="number" step="any" min="0" placeholder="Jumlah"></div>
+    <div><label>Satuan</label><select class="qu">${unitOptions()}</select></div>
+    <div><label>Harga Satuan</label><input class="qp" type="number" step="1" min="0" placeholder="Harga"></div>
+    <div><label>Catatan</label><input class="qnote" placeholder="Catatan"></div>
+    <div><button type="button" class="btn small danger remove" title="Hapus baris">✕</button></div>`;
+  $("#quickRows").appendChild(d);
+  bindItemAutocomplete(d);
+  return d;
+}
+
 function itemRefRows(){const m=new Map();rows.forEach(r=>{const k=(r.name||"").trim().toLowerCase();if(!k)return;const old=m.get(k),ts=String(r.updatedAt||r.createdAt||""),os=old?String(old.updatedAt||old.createdAt||""):"";if(!old||ts>=os)m.set(k,r)});return [...m.values()].sort((a,b)=>(a.name||"").localeCompare(b.name||"","id"))}
 function findItemSuggestion(name){const q=(name||"").trim().toLowerCase();if(!q)return null;const list=itemRefRows();return list.find(r=>(r.name||"").trim().toLowerCase()===q)||list.find(r=>(r.name||"").toLowerCase().includes(q))||null}
 function applyItemSuggestion(d,r=findItemSuggestion(d.querySelector(".qn").value)){if(!r)return false;d.querySelector(".qn").value=r.name||"";d.querySelector(".qs").value=r.spec||"";d.querySelector(".qu").value=r.unit||"";d.querySelector(".qp").value=(r.price===""||r.price==null)?"":r.price;d.querySelector(".qt").value=r.type||"Belum Ditentukan";return true}
