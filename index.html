@@ -297,14 +297,17 @@ function exportExcel(){
   const teacherRows=[...tm].sort((a,b)=>a[0].localeCompare(b[0],"id")).map(([name,g],i)=>[i+1,name,g.n,[...g.items].join(", "),g.v,g.val,g.m]);
   const comp=rows.map((r,i)=>[i+1,r.teacher||"",r.name||"",r.spec||"",completeFields(r).join(", "),completeFields(r).length?"Belum lengkap":"Lengkap"]);
   const ver=rows.map((r,i)=>[i+1,r.teacher||"",r.name||"",r.type||"Belum Ditentukan",r.bos||"",r.activity||"",r.status||"Menunggu",r.verifierNote||""]);
-  const byBos=new Map(),byActivity=new Map();
+  const byBos=new Map(),byActivity=new Map(),byType=new Map();
   rows.forEach(r=>{
-    const bos=(r.bos||"Belum ditentukan").trim()||"Belum ditentukan", act=(r.activity||"Belum ditentukan").trim()||"Belum ditentukan", val=amount(r)||0;
+    const bos=(r.bos||"Belum ditentukan").trim()||"Belum ditentukan", act=(r.activity||"Belum ditentukan").trim()||"Belum ditentukan", type=(r.type||"Belum Ditentukan").trim()||"Belum Ditentukan", val=amount(r)||0;
     let b=byBos.get(bos)||{count:0,volume:0,value:0};b.count++;b.volume+=Number(r.volume)||0;b.value+=val;byBos.set(bos,b);
     let a=byActivity.get(act)||{count:0,volume:0,value:0};a.count++;a.volume+=Number(r.volume)||0;a.value+=val;byActivity.set(act,a);
+    let t=byType.get(type)||{count:0,teachers:new Set(),items:new Set(),volume:0,value:0,status:{}};
+    t.count++; if(r.teacher)t.teachers.add(r.teacher); if(r.name)t.items.add(r.name); t.volume+=Number(r.volume)||0; t.value+=val; const st=r.status||"Menunggu"; t.status[st]=(t.status[st]||0)+1; byType.set(type,t);
   });
   const bosRows=[...byBos].sort((a,b)=>a[0].localeCompare(b[0],"id")).map(([k,g],i)=>[i+1,k,g.count,g.volume,g.value]);
   const activityRows=[...byActivity].sort((a,b)=>a[0].localeCompare(b[0],"id")).map(([k,g],i)=>[i+1,k,g.count,g.volume,g.value]);
+  const typeRows=[...byType].sort((a,b)=>a[0].localeCompare(b[0],"id")).map(([k,g],i)=>[i+1,k,g.count,g.teachers.size,g.items.size,g.volume,g.value,g.status["Menunggu"]||0,g.status["Perlu Revisi"]||0,g.status["Disetujui untuk dibahas"]||0,g.status["Ditolak"]||0]);
 
   const sheets=[];
   sheets.push({name:"RINGKASAN",headers:["INDIKATOR","NILAI"],rows:[
@@ -313,6 +316,7 @@ function exportExcel(){
   sheets.push({name:"LEMBAR PENGESAHAN",headers:[],rows:[],portrait:true,cover:true});
   sheets.push({name:"RINCIAN USULAN",headers:["No.","Nama Guru/Pengusul","Jenis Usulan","Nama Barang/Jasa","Spesifikasi","Volume","Satuan","Harga Satuan","Jumlah","Komponen BOS","Kegiatan","Alasan Kebutuhan","Status","Catatan"],rows:all,note:"Rincian usulan. Harga/jumlah yang masih kosong tidak dihitung sebagai nilai nol; nilai total hanya menjumlahkan data dengan harga dan volume yang tersedia."});
   sheets.push({name:"REKAP BARANG JASA",headers:["No.","Nama Barang/Jasa","Spesifikasi","Total Volume","Satuan","Volume Berharga","Volume Tanpa Harga","Rincian Harga","Total Nilai Diketahui","Guru/Pengusul"],rows:rec,note:"Rekap otomatis berdasarkan nama barang/jasa, spesifikasi, dan satuan."});
+  sheets.push({name:"REKAP JENIS USULAN",headers:["No.","Jenis Usulan","Jumlah Pengajuan","Jumlah Guru","Jumlah Barang/Jasa","Total Volume","Total Nilai Diketahui","Menunggu","Perlu Revisi","Disetujui untuk dibahas","Ditolak"],rows:typeRows,note:"Rekap otomatis berdasarkan kolom Jenis Usulan pada setiap pengajuan. Status dihitung dari status verifikasi masing-masing pengajuan."});
   sheets.push({name:"REKAP PER GURU",headers:["No.","Nama Guru/Pengusul","Jumlah Usulan","Daftar Kebutuhan","Total Volume","Total Nilai Diketahui","Data Belum Lengkap"],rows:teacherRows});
   sheets.push({name:"REKAP KOMPONEN BOS",headers:["No.","Komponen BOS","Jumlah Usulan","Total Volume","Total Nilai Diketahui"],rows:bosRows,note:"Komponen kosong dikelompokkan sebagai 'Belum ditentukan'."});
   sheets.push({name:"REKAP KEGIATAN",headers:["No.","Kegiatan","Jumlah Usulan","Total Volume","Total Nilai Diketahui"],rows:activityRows,note:"Kegiatan kosong dikelompokkan sebagai 'Belum ditentukan'."});
@@ -321,10 +325,10 @@ function exportExcel(){
 
   const escXml=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
   const colName=n=>{let s="";while(n>0){let r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s};
-  const cellXml=(v,row,col)=>{
+  const cellXml=(v,row,col,style=0)=>{
     const ref=colName(col)+row;
-    if(typeof v==="number"&&Number.isFinite(v))return `<c r="${ref}" s="${col===8||col===9?3:col===6||col===7?2:0}"><v>${v}</v></c>`;
-    return `<c r="${ref}" t="inlineStr" s="0"><is><t xml:space="preserve">${escXml(v==null?"":v)}</t></is></c>`;
+    if(typeof v==="number"&&Number.isFinite(v))return `<c r="${ref}" s="${style}"><v>${v}</v></c>`;
+    return `<c r="${ref}" t="inlineStr" s="${style}"><is><t xml:space="preserve">${escXml(v==null?"":v)}</t></is></c>`;
   };
   const crcTable=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();
   const crc32=u8=>{let c=0xffffffff;for(const b of u8)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0};
@@ -339,11 +343,14 @@ function exportExcel(){
   const sheetXml=(sh,index)=>{
     if(sh.cover){return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:F25"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetData><row r="1" ht="28"><c r="A1" s="1" t="inlineStr"><is><t>${escXml(settings.school)}</t></is></c></row><row r="2" ht="24"><c r="A2" s="1" t="inlineStr"><is><t>LAPORAN USULAN KEBUTUHAN RKAS — TAHUN ANGGARAN ${escXml(settings.year)}</t></is></c></row><row r="4"><c r="A4" s="4" t="inlineStr"><is><t>LEMBAR PENGESAHAN</t></is></c></row><row r="5"><c r="A5" t="inlineStr"><is><t>Dokumen ini merupakan rekapitulasi usulan kebutuhan yang dihimpun melalui SIPRAKAS untuk bahan penyusunan/pembahasan RKAS Tahun Anggaran ${escXml(settings.year)}.</t></is></c></row><row r="7"><c r="A7" s="4" t="inlineStr"><is><t>Ringkasan</t></is></c></row>${[["Jumlah pengajuan",rows.length],["Jumlah guru/pengusul",teachers.length],["Jumlah jenis kebutuhan",items.length],["Total nilai diketahui",total],["Data belum lengkap",missing],["Disetujui untuk dibahas",statusCount("Disetujui untuk dibahas")],["Perlu Revisi",statusCount("Perlu Revisi")],["Ditolak",statusCount("Ditolak")]].map((x,i)=>`<row r="${8+i}">${cellXml(x[0],8+i,1)}${cellXml(x[1],8+i,2)}</row>`).join("")}<row r="17"><c r="A17" t="inlineStr"><is><t>Sanggau, ${escXml(dateText)}</t></is></c></row><row r="19"><c r="A19" s="4" t="inlineStr"><is><t>Mengetahui,</t></is></c><c r="C19" s="4" t="inlineStr"><is><t>Disusun/Diverifikasi oleh,</t></is></c></row><row r="20"><c r="A20" t="inlineStr"><is><t>Kepala Sekolah</t></is></c><c r="C20" t="inlineStr"><is><t>Tim Penyusun/Operator</t></is></c></row><row r="24"><c r="A24" t="inlineStr"><is><t>Nama: ........................................................</t></is></c><c r="C24" t="inlineStr"><is><t>Nama: ........................................................</t></is></c></row><row r="25"><c r="A25" t="inlineStr"><is><t>NIP: ..........................................................</t></is></c><c r="C25" t="inlineStr"><is><t>NIP: ..........................................................</t></is></c></row></sheetData><mergeCells count="2"><mergeCell ref="A1:F1"/><mergeCell ref="A2:F2"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="portrait" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`}
     const headers=sh.headers, data=sh.rows, lastCol=Math.max(headers.length,2), lastRow=5+data.length, rowsXml=[];
+    const moneyCols=new Set(headers.map((h,i)=>/harga|jumlah|nilai/i.test(String(h))?i+1:0).filter(Boolean));
+    const centerCols=new Set(headers.map((h,i)=>/^(no\.?|volume|satuan|jumlah pengajuan|jumlah guru|jumlah barang\/jasa|menunggu|perlu revisi|ditolak)$/i.test(String(h).trim())?i+1:0).filter(Boolean));
+    const wrapCols=new Set(headers.map((h,i)=>/nama|barang|spesifikasi|kegiatan|alasan|catatan|daftar|rincian|komponen|status/i.test(String(h))?i+1:0).filter(Boolean));
     rowsXml.push(`<row r="1" ht="28"><c r="A1" s="1" t="inlineStr"><is><t>${escXml(settings.school)}</t></is></c></row>`);
     rowsXml.push(`<row r="2" ht="24"><c r="A2" s="1" t="inlineStr"><is><t>${escXml(sh.name==="RINGKASAN"?`RINGKASAN LAPORAN USULAN RKAS TAHUN ANGGARAN ${settings.year}`:sh.name)}</t></is></c></row>`);
     if(sh.note)rowsXml.push(`<row r="3"><c r="A3" s="5" t="inlineStr"><is><t xml:space="preserve">${escXml(sh.note)}</t></is></c></row>`);
     const headerRow=5;rowsXml.push(`<row r="${headerRow}" ht="30">${headers.map((h,j)=>cellXml(h,headerRow,j+1).replace(' s="0"',' s="2"')).join("")}</row>`);
-    data.forEach((r,i)=>rowsXml.push(`<row r="${headerRow+1+i}">${r.map((v,j)=>cellXml(v,headerRow+1+i,j+1)).join("")}</row>`));
+    data.forEach((r,i)=>rowsXml.push(`<row r="${headerRow+1+i}" ht="${r.some(v=>String(v??"").length>70)?36:22}">${r.map((v,j)=>cellXml(v,headerRow+1+i,j+1,moneyCols.has(j+1)?3:(centerCols.has(j+1)?2:(wrapCols.has(j+1)?5:0)))).join("")}</row>`));
     if(sh.name==="RINGKASAN"){
       rowsXml.length=0;
       rowsXml.push(`<row r="1" ht="28"><c r="A1" s="1" t="inlineStr"><is><t>${escXml(settings.school)}</t></is></c></row>`);
@@ -352,7 +359,8 @@ function exportExcel(){
       sh.rows.forEach((r,i)=>rowsXml.push(`<row r="${5+i}">${cellXml(r[0],5+i,1)}${cellXml(r[1],5+i,2)}</row>`));
       rowsXml.push(`<row r="${7+sh.rows.length}"><c r="A${7+sh.rows.length}" s="5" t="inlineStr"><is><t>${escXml(sh.note||"")}</t></is></c></row>`);
     }
-    const cols=Array.from({length:lastCol},(_,i)=>`<col min="${i+1}" max="${i+1}" width="${i===0?7:i===1?24:i===2?20:i===3?28:i===4?24:i===5?12:i===6?16:18}" customWidth="1"/>`).join("");
+    const widthFor=(i)=>{const h=String(headers[i]||"");let max=h.length;for(let r=0;r<Math.min(data.length,200);r++)max=Math.max(max,String(data[r]?.[i]??"").replace(/\n/g," ").length);if(i===0)return 6; if(/catatan|alasan|rincian|daftar kebutuhan/i.test(h))return Math.min(42,Math.max(20,max*0.9)); if(/nama barang|spesifikasi|kegiatan|komponen|jenis usulan|guru|pengusul/i.test(h))return Math.min(34,Math.max(16,max*0.85)); if(/harga|jumlah|nilai/i.test(h))return Math.min(18,Math.max(14,max*0.9)); return Math.min(22,Math.max(10,max*0.85));};
+    const cols=Array.from({length:lastCol},(_,i)=>`<col min="${i+1}" max="${i+1}" width="${widthFor(i).toFixed(1)}" customWidth="1"/>`).join("");
     const auto=sh.headers.length?`<autoFilter ref="A${headerRow}:${colName(sh.headers.length)}${lastRow}"/>`:"";
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${rowsXml.join("")}</sheetData>${auto}<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="${sh.portrait?"portrait":"landscape"}" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   };
