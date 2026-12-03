@@ -34,7 +34,7 @@ background:linear-gradient(135deg,#4ea1ff,#9bd2ff);color:#08203c;font-weight:900
 .badge{display:inline-flex;padding:4px 8px;border-radius:999px;font-size:10px;font-weight:700;background:#e2e8f0;color:#334155}.badge.ok{background:#dcfce7;color:#166534}.badge.warn{background:#fef3c7;color:#92400e}.badge.danger{background:#fee2e2;color:#991b1b}.badge.blue{background:#dbeafe;color:#1e40af}
 .form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.field{min-width:0}.field label{display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:5px}.field.span2{grid-column:span 2}.field.span4{grid-column:1/-1}
 .quick-head{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin-bottom:12px}.quick-rows{display:grid;gap:8px}.qrow{display:grid;grid-template-columns:1.35fr .85fr .65fr .65fr .8fr 1fr 1fr 42px;gap:7px;align-items:end;padding:10px;border:1px solid #dbe3ef;border-radius:13px;background:#ffffffb8}
-.qrow label{font-size:10px;font-weight:700;color:#64748b;display:block;margin-bottom:4px}.qrow input,.qrow select{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:9px;background:white}.qrow .remove{height:35px}
+.qrow label{font-size:10px;font-weight:700;color:#64748b;display:block;margin-bottom:4px}.qrow input,.qrow select{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:9px;background:white}.qrow .remove{height:35px}.autocomplete-wrap{position:relative}.suggestions{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,.16);z-index:100;display:none;max-height:240px;overflow:auto}.suggestions.show{display:block}.suggestion{padding:9px 10px;border-bottom:1px solid #eef2f7;cursor:pointer}.suggestion:last-child{border-bottom:0}.suggestion:hover{background:#eff6ff}.suggestion strong{display:block;font-size:12px;color:#172033}.suggestion small{display:block;font-size:10px;color:#64748b;margin-top:3px}
 .notice{padding:11px 13px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a5f;font-size:12px;margin-bottom:12px}
 .statline{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #cbd5e1;padding:8px 0;font-size:12px}.statline:last-child{border-bottom:0}
 .progress{height:9px;background:#e2e8f0;border-radius:99px;overflow:hidden}.progress>i{display:block;height:100%;background:linear-gradient(90deg,#1d5fa7,#60a5fa);border-radius:99px}
@@ -215,49 +215,11 @@ function refreshLists(){
   il.innerHTML=[...items.values()].sort((a,b)=>a.name.localeCompare(b.name,"id")).map(x=>`<option value="${esc(x.name)}" label="${esc([x.spec,x.unit,x.price!==""&&x.price!=null?rupiah(x.price):"",x.type].filter(Boolean).join(" • "))}">${esc([x.spec,x.unit,x.price!==""&&x.price!=null?rupiah(x.price):"",x.type].filter(Boolean).join(" • "))}</option>`).join("");
   ["allType","teacherType"].forEach(id=>{$("#"+id).innerHTML='<option value="">Semua jenis</option>'+TYPES.filter(x=>x!=="Belum Ditentukan").map(x=>`<option>${esc(x)}</option>`).join("")})
 }
-function findItemSuggestion(name){
-  let q=(name||"").trim().toLowerCase();
-  if(!q)return null;
-  let exact=rows.filter(r=>(r.name||"").trim().toLowerCase()===q);
-  if(exact.length)return exact.sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")))[0];
-  let partial=rows.filter(r=>(r.name||"").trim().toLowerCase().includes(q));
-  return partial.length?partial.sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")))[0]:null;
-}
-function applyItemSuggestion(d){
-  let r=findItemSuggestion(d.querySelector(".qn").value);
-  if(!r)return false;
-  d.querySelector(".qs").value=r.spec||"";
-  d.querySelector(".qu").value=r.unit||"";
-  d.querySelector(".qp").value=(r.price===""||r.price==null)?"":r.price;
-  let type=d.querySelector(".qt");
-  type.value=r.type||"Belum Ditentukan";
-  // Volume/Jumlah sengaja tidak disentuh agar selalu diisi manual.
-  return true;
-}
-function bindItemAutocomplete(d){
-  let input=d.querySelector(".qn");
-  let lastValue="";
-  const apply=()=>{let v=input.value.trim();if(!v||v===lastValue)return;let r=findItemSuggestion(v);if(r){applyItemSuggestion(d);lastValue=v;}};
-  input.addEventListener("change",apply);
-  input.addEventListener("blur",()=>setTimeout(apply,120));
-  input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();apply();}});
-}
+function itemRefRows(){const m=new Map();rows.forEach(r=>{const k=(r.name||"").trim().toLowerCase();if(!k)return;const old=m.get(k),ts=String(r.updatedAt||r.createdAt||""),os=old?String(old.updatedAt||old.createdAt||""):"";if(!old||ts>=os)m.set(k,r)});return [...m.values()].sort((a,b)=>(a.name||"").localeCompare(b.name||"","id"))}
+function findItemSuggestion(name){const q=(name||"").trim().toLowerCase();if(!q)return null;const list=itemRefRows();return list.find(r=>(r.name||"").trim().toLowerCase()===q)||list.find(r=>(r.name||"").toLowerCase().includes(q))||null}
+function applyItemSuggestion(d,r=findItemSuggestion(d.querySelector(".qn").value)){if(!r)return false;d.querySelector(".qn").value=r.name||"";d.querySelector(".qs").value=r.spec||"";d.querySelector(".qu").value=r.unit||"";d.querySelector(".qp").value=(r.price===""||r.price==null)?"":r.price;d.querySelector(".qt").value=r.type||"Belum Ditentukan";return true}
+function bindItemAutocomplete(d){const input=d.querySelector(".qn"),box=d.querySelector(".suggestions");if(!input||!box)return;const render=()=>{const q=input.value.trim().toLowerCase();if(!q){box.innerHTML="";box.classList.remove("show");return}const ms=itemRefRows().filter(r=>(r.name||"").toLowerCase().includes(q)).slice(0,8);if(!ms.length){box.innerHTML="";box.classList.remove("show");return}box.innerHTML=ms.map(r=>{const meta=[r.spec||"",r.unit||"",r.price!==""&&r.price!=null?rupiah(r.price):"",r.type||""].filter(Boolean).join(" • ");return `<div class="suggestion" data-key="${esc((r.name||"").trim().toLowerCase())}"><strong>${esc(r.name)}</strong><small>${esc(meta||"Data referensi tersimpan")}</small></div>`}).join("");box.classList.add("show")};input.addEventListener("input",render);input.addEventListener("focus",render);input.addEventListener("change",()=>{const r=findItemSuggestion(input.value);if(r)applyItemSuggestion(d,r)});input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=findItemSuggestion(input.value);if(r)applyItemSuggestion(d,r);box.classList.remove("show")}if(e.key==="Escape")box.classList.remove("show")});input.addEventListener("blur",()=>setTimeout(()=>{const r=findItemSuggestion(input.value);if(r&&input.value.trim().toLowerCase()===String(r.name||"").trim().toLowerCase())applyItemSuggestion(d,r);box.classList.remove("show")},180));box.addEventListener("mousedown",e=>{const it=e.target.closest(".suggestion");if(!it)return;e.preventDefault();const r=itemRefRows().find(x=>(x.name||"").trim().toLowerCase()===it.dataset.key);if(r){applyItemSuggestion(d,r);input.focus();box.classList.remove("show")}})}
 
-function typeOptions(v=""){return TYPES.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("")}
-function unitOptions(v=""){return '<option value="">—</option>'+settings.units.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("")}
-function newRow(){return {id:uid(),teacher:"",type:"Belum Ditentukan",name:"",spec:"",volume:"",unit:"",price:"",bos:"",activity:"",reason:"",note:"",status:"Menunggu",verifierNote:"",createdAt:new Date().toISOString()}}
-function quickRow(r=newRow()){let d=document.createElement("div");d.className="qrow";d.dataset.id=r.id;d.innerHTML=`
-<div><label>Barang/Jasa *</label><input class="qn" list="itemList" value="${esc(r.name)}" placeholder="Contoh: Kertas HVS A4"></div>
-<div><label>Jenis</label><select class="qt">${typeOptions(r.type)}</select></div>
-<div><label>Volume</label><input class="qv" type="number" min="0" step="any" value="${esc(r.volume)}"></div>
-<div><label>Satuan</label><select class="qu">${unitOptions(r.unit)}</select></div>
-<div><label>Harga Satuan</label><input class="qp" type="number" min="0" step="1" value="${esc(r.price)}" placeholder="Kosongkan jika belum tahu"></div>
-<div><label>Spesifikasi</label><input class="qs" value="${esc(r.spec)}"></div>
-<div><label>Catatan</label><input class="qnote" value="${esc(r.note)}"></div>
-<button class="btn small danger remove" title="Hapus">✕</button>`;$("#quickRows").appendChild(d);bindItemAutocomplete(d)}
-function findItemSuggestion(name){let q=name.trim().toLowerCase();if(!q)return null;return rows.find(r=>(r.name||"").trim().toLowerCase()===q)||null}
-function applyItemSuggestion(d){let r=findItemSuggestion(d.querySelector(".qn").value);if(!r)return false;d.querySelector(".qs").value=r.spec||"";d.querySelector(".qu").value=r.unit||"";d.querySelector(".qp").value=r.price===""||r.price==null?"":r.price;let type=d.querySelector(".qt");type.value=r.type||"Belum Ditentukan";return true}
-function bindItemAutocomplete(d){let input=d.querySelector(".qn");const applyIfExact=()=>{if(findItemSuggestion(input.value))applyItemSuggestion(d)};input.addEventListener("input",applyIfExact);input.addEventListener("change",()=>applyItemSuggestion(d));input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();applyItemSuggestion(d)}});input.addEventListener("blur",()=>setTimeout(()=>applyIfExact(),120))}
 function readQuick(d,teacher){return {id:d.dataset.id,teacher,type:d.querySelector(".qt").value,name:d.querySelector(".qn").value.trim(),spec:d.querySelector(".qs").value.trim(),volume:d.querySelector(".qv").value===""?"":Number(d.querySelector(".qv").value),unit:d.querySelector(".qu").value,price:d.querySelector(".qp").value===""?"":Number(d.querySelector(".qp").value),bos:"",activity:"",reason:"",note:d.querySelector(".qnote").value.trim(),status:"Menunggu",verifierNote:"",createdAt:new Date().toISOString()}}
 async function saveQuick(){let teacher=$("#qTeacher").value.trim();if(!teacher)return toast("Nama guru wajib diisi");let ds=$$("#quickRows .qrow");if(!ds.length)return toast("Tambahkan minimal satu baris");let bad=false;let data=ds.map(d=>{let r=readQuick(d,teacher);if(!r.name)bad=true;return r});if(bad)return toast("Nama barang/jasa wajib diisi pada setiap baris");for(let r of data)await put(r);rows=await getAll();refreshLists();toast(`${data.length} pengajuan berhasil disimpan`);$("#qTeacher").value="";$("#quickRows").innerHTML="";quickRow();renderAll()}
 function statusBadge(s){let c=s==="Disetujui untuk dibahas"?"ok":s==="Perlu Revisi"?"warn":s==="Ditolak"?"danger":"blue";return `<span class="badge ${c}">${esc(s)}</span>`}
@@ -280,7 +242,7 @@ function showPage(name){$$(".page").forEach(p=>p.classList.remove("active"));$("
 function openEdit(r){editId=r.id;$("#modalTitle").textContent="Edit Pengajuan";$("#modalBody").innerHTML=`<div class="form-grid">
 <div class="field"><label>Nama Guru *</label><input id="eTeacher" list="teacherList" value="${esc(r.teacher)}"></div>
 <div class="field"><label>Jenis Usulan</label><select id="eType">${typeOptions(r.type)}</select></div>
-<div class="field span2"><label>Nama Barang/Jasa *</label><input id="eName" list="itemList" value="${esc(r.name)}"></div>
+<div class="field span2 autocomplete-wrap"><label>Nama Barang/Jasa *</label><input id="eName" autocomplete="off" value="${esc(r.name)}"><div class="suggestions" id="editSuggestions"></div></div>
 <div class="field span2"><label>Spesifikasi</label><input id="eSpec" value="${esc(r.spec)}"></div>
 <div class="field"><label>Volume</label><input id="eVolume" type="number" step="any" value="${esc(r.volume)}"></div>
 <div class="field"><label>Satuan</label><select id="eUnit">${unitOptions(r.unit)}</select></div>
@@ -291,13 +253,8 @@ function openEdit(r){editId=r.id;$("#modalTitle").textContent="Edit Pengajuan";$
 <div class="field span2"><label>Catatan</label><textarea id="eNote" rows="3">${esc(r.note)}</textarea></div>
 <div class="field"><label>Status Verifikasi</label><select id="eStatus">${STATUSES.map(x=>`<option ${x===r.status?"selected":""}>${esc(x)}</option>`).join("")}</select></div>
 <div class="field span2"><label>Catatan Verifikator</label><textarea id="eVerifier" rows="3">${esc(r.verifierNote)}</textarea></div>
-</div>`;$("#editModal").classList.add("show")}
-function bindEditItemAutocomplete(){
-  let input=$("#eName");
-  if(!input)return;
-  let apply=()=>{let r=findItemSuggestion(input.value);if(!r)return;$("#eSpec").value=r.spec||"";$("#eUnit").value=r.unit||"";$("#ePrice").value=(r.price===""||r.price==null)?"":r.price;$("#eType").value=r.type||"Belum Ditentukan";};
-  input.onchange=apply;input.onblur=()=>setTimeout(apply,120);input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();apply();}};
-}
+</div>`;$("#editModal").classList.add("show");bindEditItemAutocomplete()}
+function bindEditItemAutocomplete(){const input=$("#eName"),box=$("#editSuggestions");if(!input||!box)return;const render=()=>{const q=input.value.trim().toLowerCase();if(!q){box.innerHTML="";box.classList.remove("show");return}const ms=itemRefRows().filter(r=>(r.name||"").toLowerCase().includes(q)).slice(0,8);if(!ms.length){box.innerHTML="";box.classList.remove("show");return}box.innerHTML=ms.map(r=>{const meta=[r.spec||"",r.unit||"",r.price!==""&&r.price!=null?rupiah(r.price):"",r.type||""].filter(Boolean).join(" • ");return `<div class="suggestion" data-key="${esc((r.name||"").trim().toLowerCase())}"><strong>${esc(r.name)}</strong><small>${esc(meta||"Data referensi tersimpan")}</small></div>`}).join("");box.classList.add("show")};const apply=()=>{const r=findItemSuggestion(input.value);if(r){input.value=r.name||"";$("#eSpec").value=r.spec||"";$("#eUnit").value=r.unit||"";$("#ePrice").value=(r.price===""||r.price==null)?"":r.price;$("#eType").value=r.type||"Belum Ditentukan"}};input.addEventListener("input",render);input.addEventListener("focus",render);input.addEventListener("change",apply);input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();apply();box.classList.remove("show")}if(e.key==="Escape")box.classList.remove("show")});input.addEventListener("blur",()=>setTimeout(()=>{const r=findItemSuggestion(input.value);if(r&&input.value.trim().toLowerCase()===String(r.name||"").trim().toLowerCase())apply();box.classList.remove("show")},180));box.addEventListener("mousedown",e=>{const it=e.target.closest(".suggestion");if(!it)return;e.preventDefault();const r=itemRefRows().find(x=>(x.name||"").trim().toLowerCase()===it.dataset.key);if(r){input.value=r.name||"";$("#eSpec").value=r.spec||"";$("#eUnit").value=r.unit||"";$("#ePrice").value=(r.price===""||r.price==null)?"":r.price;$("#eType").value=r.type||"Belum Ditentukan";input.focus();box.classList.remove("show")}})}
 
 async function saveEdit(){let r=rows.find(x=>x.id===editId);if(!r)return;let name=$("#eName").value.trim(),teacher=$("#eTeacher").value.trim();if(!name||!teacher)return toast("Nama guru dan barang/jasa wajib diisi");Object.assign(r,{teacher,name,type:$("#eType").value,spec:$("#eSpec").value.trim(),volume:$("#eVolume").value===""?"":Number($("#eVolume").value),unit:$("#eUnit").value,price:$("#ePrice").value===""?"":Number($("#ePrice").value),bos:$("#eBos").value,activity:$("#eActivity").value.trim(),reason:$("#eReason").value.trim(),note:$("#eNote").value.trim(),status:$("#eStatus").value,verifierNote:$("#eVerifier").value.trim(),updatedAt:new Date().toISOString()});await put(r);rows=await getAll();refreshLists();$("#editModal").classList.remove("show");renderAllViews();toast("Perubahan tersimpan")}
 window.editItem=id=>openEdit(rows.find(r=>r.id===id));window.deleteItem=async id=>{if(confirm("Hapus pengajuan ini?")){await del(id);rows=await getAll();renderAllViews();toast("Data dihapus")}};
