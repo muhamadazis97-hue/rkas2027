@@ -128,9 +128,9 @@ background:linear-gradient(135deg,#4ea1ff,#9bd2ff);color:#08203c;font-weight:900
 
 <section class="page" id="page-report">
 <div class="glass panel"><div class="section-head"><h2>Laporan & Ekspor Excel</h2></div>
-<div class="notice">Ekspor menggunakan format Spreadsheet XML multi-worksheet yang dapat dibuka di Microsoft Excel, tanpa ketergantungan internet.</div>
+<div class="notice">Ekspor menghasilkan laporan administrasi siap cetak dalam format Excel multi-worksheet, lengkap dengan lembar pengesahan, rincian usulan, rekapitulasi, kelengkapan data, dan verifikasi. Data kosong tetap ditandai sebagai belum lengkap dan tidak dihitung sebagai nilai nol.</div>
 <div class="cards" id="reportStats"></div>
-<div class="toolbar"><button class="btn primary" id="exportExcel">⇩ Ekspor Excel</button><button class="btn" id="exportJson">⇩ Ekspor JSON</button></div>
+<div class="toolbar"><button class="btn primary" id="exportExcel">⇩ Ekspor Laporan Resmi Excel</button><button class="btn" id="exportJson">⇩ Ekspor JSON</button></div>
 </div>
 </section>
 
@@ -281,7 +281,100 @@ window.editItem=id=>openEdit(rows.find(r=>r.id===id));window.deleteItem=async id
 function xmlEscape(s){return esc(s).replace(/&quot;/g,'"').replace(/&#39;/g,"'")} // escaped for XML below via text
 function cell(v){return `<Cell><Data ss:Type="String">${String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}</Data></Cell>`}
 function sheet(name,headers,data){return `<Worksheet ss:Name="${name}"><Table>${`<Row>${headers.map(cell).join("")}</Row>`}${data.map(r=>`<Row>${r.map(cell).join("")}</Row>`).join("")}</Table></Worksheet>`}
-function exportExcel(){let total=rows.reduce((s,r)=>s+(amount(r)||0),0),missing=rows.filter(r=>completeFields(r).length).length;let all=rows.map((r,i)=>[i+1,r.teacher,r.type,r.name,r.spec,r.volume,r.unit,r.price===""?"":r.price,amount(r)==null?"":amount(r),r.bos,r.activity,r.reason,r.status,r.note]);let rec=grouped().map((g,i)=>[i+1,g.name,g.spec,g.total,g.unit,g.priced,g.unpriced,[...g.prices].map(([p,v])=>`${p} x ${v}`).join("; "),g.value,[...g.teachers].join(", ")]);let tm=new Map();rows.forEach(r=>{let g=tm.get(r.teacher)||{n:0,items:new Set(),v:0,val:0,m:0};g.n++;g.items.add(r.name);g.v+=Number(r.volume)||0;g.val+=amount(r)||0;g.m+=completeFields(r).length?1:0;tm.set(r.teacher,g)});let teachers=[...tm].map(([n,g])=>[n,g.n,[...g.items].join(", "),g.v,g.val,g.m]);let comp=rows.map(r=>[r.teacher,r.name,completeFields(r).join(", "),completeFields(r).length?"Belum lengkap":"Lengkap"]);let ver=rows.map(r=>[r.teacher,r.name,r.type,r.bos,r.status,r.verifierNote]);let summary=[["Nama sekolah",settings.school],["Tahun anggaran",settings.year],["Tanggal ekspor",new Date().toLocaleString("id-ID")],["Jumlah pengajuan",rows.length],["Jumlah guru",new Set(rows.map(r=>r.teacher)).size],["Jumlah jenis kebutuhan",new Set(rows.map(r=>r.name.toLowerCase())).size],["Total nilai diketahui",total],["Jumlah data belum lengkap",missing]];let xml=`<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="h"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0B1F3A" ss:Pattern="Solid"/></Style></Styles><Worksheet ss:Name="RINGKASAN"><Table>${summary.map(r=>`<Row>${r.map(cell).join("")}</Row>`).join("")}</Table></Worksheet>${sheet("SEMUA PENGAJUAN",["Nomor","Nama guru","Jenis usulan","Nama barang/jasa","Spesifikasi","Volume","Satuan","Harga satuan","Jumlah","Komponen BOS","Kegiatan","Alasan kebutuhan","Status","Catatan"],all)}${sheet("REKAP KEBUTUHAN",["Nomor","Nama barang/jasa","Spesifikasi","Total volume","Satuan","Volume dengan harga","Volume tanpa harga","Rincian harga","Total nilai diketahui","Daftar guru pengusul"],rec)}${sheet("REKAP PER GURU",["Nama guru","Jumlah usulan","Daftar kebutuhan","Total volume","Total nilai diketahui","Jumlah data belum lengkap"],teachers)}${sheet("KELENGKAPAN DATA",["Nama guru","Barang/jasa","Kolom yang belum diisi","Status kelengkapan"],comp)}${sheet("VERIFIKASI",["Nama guru","Nama kebutuhan","Jenis usulan","Komponen BOS","Status verifikasi","Catatan verifikator"],ver)}</Workbook>`;downloadBlob(xml,"SIPRAKAS_2027_"+new Date().toISOString().slice(0,10)+".xls","application/vnd.ms-excel");toast("File Excel dibuat")}
+function exportExcel(){
+  const now=new Date(),dateText=now.toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"}),timeText=now.toLocaleString("id-ID");
+  const total=rows.reduce((s,r)=>s+(amount(r)||0),0),missing=rows.filter(r=>completeFields(r).length).length;
+  const teachers=[...new Set(rows.map(r=>r.teacher).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"id"));
+  const items=[...new Set(rows.map(r=>String(r.name||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"id"));
+  const n=(v)=>v==null||v===""?"":Number(v);
+  const money=(v)=>v==null||v===""?"":Number(v);
+  const statusCount=s=>rows.filter(r=>(r.status||"Menunggu")===s).length;
+
+  const all=rows.map((r,i)=>[i+1,r.teacher||"",r.type||"Belum Ditentukan",r.name||"",r.spec||"",n(r.volume),r.unit||"",money(r.price),money(amount(r)),r.bos||"",r.activity||"",r.reason||"",r.status||"Menunggu",r.note||""]);
+  const rec=grouped().map((g,i)=>[i+1,g.name,g.spec,g.total,g.unit,g.priced,g.unpriced,[...g.prices].map(([p,v])=>`${rupiah(p)} × ${num(v)}`).join("; "),g.value,[...g.teachers].join(", ")]);
+
+  const tm=new Map();rows.forEach(r=>{let g=tm.get(r.teacher)||{n:0,items:new Set(),v:0,val:0,m:0};g.n++;if(r.name)g.items.add(r.name);g.v+=Number(r.volume)||0;g.val+=amount(r)||0;g.m+=completeFields(r).length?1:0;tm.set(r.teacher,g)});
+  const teacherRows=[...tm].sort((a,b)=>a[0].localeCompare(b[0],"id")).map(([name,g],i)=>[i+1,name,g.n,[...g.items].join(", "),g.v,g.val,g.m]);
+  const comp=rows.map((r,i)=>[i+1,r.teacher||"",r.name||"",r.spec||"",completeFields(r).join(", "),completeFields(r).length?"Belum lengkap":"Lengkap"]);
+  const ver=rows.map((r,i)=>[i+1,r.teacher||"",r.name||"",r.type||"Belum Ditentukan",r.bos||"",r.activity||"",r.status||"Menunggu",r.verifierNote||""]);
+
+  const byBos=new Map(),byActivity=new Map();
+  rows.forEach(r=>{
+    const bos=(r.bos||"Belum ditentukan").trim()||"Belum ditentukan", act=(r.activity||"Belum ditentukan").trim()||"Belum ditentukan", val=amount(r)||0;
+    let b=byBos.get(bos)||{count:0,volume:0,value:0};b.count++;b.volume+=Number(r.volume)||0;b.value+=val;byBos.set(bos,b);
+    let a=byActivity.get(act)||{count:0,volume:0,value:0};a.count++;a.volume+=Number(r.volume)||0;a.value+=val;byActivity.set(act,a);
+  });
+  const bosRows=[...byBos].sort((a,b)=>a[0].localeCompare(b[0],"id")).map(([k,g],i)=>[i+1,k,g.count,g.volume,g.value]);
+  const activityRows=[...byActivity].sort((a,b)=>a[0].localeCompare(b[0],"id")).map(([k,g],i)=>[i+1,k,g.count,g.volume,g.value]);
+
+  const escXml=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const cell=(v,type)=>`<Cell${type?` ss:StyleID="${type}"`:""}><Data ss:Type="${typeof v==='number'&&!isNaN(v)?"Number":"String"}">${escXml(v)}</Data></Cell>`;
+  const row=(cells,style="")=>`<Row${style?` ss:StyleID="${style}"`:""}>${cells.join("")}</Row>`;
+  const titleRow=(text,merge=7)=>`<Row ss:Height="28"><Cell ss:MergeAcross="${merge}" ss:StyleID="title"><Data ss:Type="String">${escXml(text)}</Data></Cell></Row>`;
+  const subtitleRow=(text,merge=7)=>`<Row ss:Height="22"><Cell ss:MergeAcross="${merge}" ss:StyleID="subtitle"><Data ss:Type="String">${escXml(text)}</Data></Cell></Row>`;
+  const noteRow=(text,merge=7)=>`<Row><Cell ss:MergeAcross="${merge}" ss:StyleID="note"><Data ss:Type="String">${escXml(text)}</Data></Cell></Row>`;
+  const blankRow=()=>`<Row ss:Height="8"><Cell><Data ss:Type="String"></Data></Cell></Row>`;
+  const header=(headers)=>row(headers.map(h=>cell(h,"head")));
+  const dataRows=(data)=>data.map(r=>row(r.map((v,j)=>cell(v,([7,8].includes(j)?"currency":""))))).join("");
+  const totalRow=(label,values,merge=0)=>row([cell(label,"total"),...values.map(v=>cell(v,"total"))],"");
+  const widths=ws=>ws;
+  const sheet=(name,headers,data,opts={})=>{
+    const extra=opts.extra||"",title=opts.title||settings.school,subtitle=opts.subtitle||`Tahun Anggaran ${settings.year}`;
+    return `<Worksheet ss:Name="${escXml(name)}"><Table>${titleRow(title,headers.length-1)}${subtitleRow(subtitle,headers.length-1)}${opts.note?noteRow(opts.note,headers.length-1):""}${blankRow()}${header(headers)}${dataRows(data)}${extra}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><PageSetup><Layout x:Orientation="Landscape" x:PaperSize="9" x:Scale="85"/></PageSetup><FitToPage/><Print><ValidPrinterInfo/><HorizontalResolution>600</HorizontalResolution><VerticalResolution>600</VerticalResolution></Print><FreezePanes/><FrozenNoSplit/><SplitHorizontal>5</SplitHorizontal><TopRowBottomPane>5</TopRowBottomPane><ActivePane>2</ActivePane></WorksheetOptions></Worksheet>`;
+  };
+
+  const cover=`<Worksheet ss:Name="LEMBAR PENGESAHAN"><Table>
+    ${titleRow(settings.school,5)}${subtitleRow(`LAPORAN USULAN KEBUTUHAN RKAS — TAHUN ANGGARAN ${settings.year}`,5)}${blankRow()}
+    ${row([cell("LEMBAR PENGESAHAN","section")])}
+    ${row([cell(`Dokumen ini merupakan rekapitulasi usulan kebutuhan yang dihimpun melalui SIPRAKAS untuk bahan penyusunan/pembahasan RKAS Tahun Anggaran ${settings.year}.`,"note")])}
+    ${blankRow()}
+    ${row([cell("Ringkasan","section")])}
+    ${row([cell("Jumlah pengajuan"),cell(rows.length,"num")])}
+    ${row([cell("Jumlah guru/pengusul"),cell(teachers.length,"num")])}
+    ${row([cell("Jumlah jenis kebutuhan"),cell(items.length,"num")])}
+    ${row([cell("Total nilai diketahui"),cell(total,"currency")])}
+    ${row([cell("Data belum lengkap"),cell(missing,"num")])}
+    ${row([cell("Disetujui untuk dibahas"),cell(statusCount("Disetujui untuk dibahas"),"num")])}
+    ${row([cell("Perlu Revisi"),cell(statusCount("Perlu Revisi"),"num")])}
+    ${row([cell("Ditolak"),cell(statusCount("Ditolak"),"num")])}
+    ${blankRow()}${blankRow()}
+    ${row([cell(`Sanggau, ${dateText}`,"note")])}
+    ${blankRow()}${blankRow()}
+    ${row([cell("Mengetahui,","section"),cell("","section"),cell("Disusun/Diverifikasi oleh,","section")])}
+    ${row([cell("Kepala Sekolah"),cell("",""),cell("Tim Penyusun/Operator" )])}
+    ${blankRow()}${blankRow()}${blankRow()}
+    ${row([cell("Nama: ........................................................"),cell("",""),cell("Nama: ........................................................")])}
+    ${row([cell("NIP: .........................................................."),cell("",""),cell("NIP: ..........................................................")])}
+  </Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><PageSetup><Layout x:Orientation="Portrait" x:PaperSize="9" x:Scale="90"/></PageSetup><FitToPage/><Print><ValidPrinterInfo/></Print></WorksheetOptions></Worksheet>`;
+
+  const detailExtra=row([cell("TOTAL NILAI DIKETAHUI","total"),cell("","total"),cell("","total"),cell("","total"),cell("","total"),cell("","total"),cell("","total"),cell("", "total"),cell(total,"total")]);
+  const detail=sheet("RINCIAN USULAN",["No.","Nama Guru/Pengusul","Jenis Usulan","Nama Barang/Jasa","Spesifikasi","Volume","Satuan","Harga Satuan","Jumlah","Komponen BOS","Kegiatan","Alasan Kebutuhan","Status","Catatan"],all,{note:"Rincian usulan. Harga/jumlah yang masih kosong tidak dihitung sebagai nilai nol; nilai total hanya menjumlahkan data dengan harga dan volume yang tersedia."});
+  const recap=sheet("REKAP BARANG JASA",["No.","Nama Barang/Jasa","Spesifikasi","Total Volume","Satuan","Volume Berharga","Volume Tanpa Harga","Rincian Harga","Total Nilai Diketahui","Guru/Pengusul"],rec,{note:"Rekap otomatis berdasarkan nama barang/jasa, spesifikasi, dan satuan."});
+  const teacher=sheet("REKAP PER GURU",["No.","Nama Guru/Pengusul","Jumlah Usulan","Daftar Kebutuhan","Total Volume","Total Nilai Diketahui","Data Belum Lengkap"],teacherRows);
+  const bos=sheet("REKAP KOMPONEN BOS",["No.","Komponen BOS","Jumlah Usulan","Total Volume","Total Nilai Diketahui"],bosRows,{note:"Komponen kosong dikelompokkan sebagai 'Belum ditentukan'."});
+  const activity=sheet("REKAP KEGIATAN",["No.","Kegiatan","Jumlah Usulan","Total Volume","Total Nilai Diketahui"],activityRows,{note:"Kegiatan kosong dikelompokkan sebagai 'Belum ditentukan'."});
+  const complete=sheet("KELENGKAPAN DATA",["No.","Nama Guru/Pengusul","Barang/Jasa","Spesifikasi","Kolom Belum Diisi","Status"],comp);
+  const verify=sheet("VERIFIKASI",["No.","Nama Guru/Pengusul","Nama Kebutuhan","Jenis Usulan","Komponen BOS","Kegiatan","Status Verifikasi","Catatan Verifikator"],ver);
+  const summaryRows=[
+    ["Nama sekolah",settings.school],["Tahun anggaran",settings.year],["Tanggal ekspor",timeText],["Jumlah pengajuan",rows.length],["Jumlah guru/pengusul",teachers.length],["Jumlah jenis kebutuhan",items.length],["Total nilai diketahui",total],["Data belum lengkap",missing],["Menunggu",statusCount("Menunggu")],["Perlu Revisi",statusCount("Perlu Revisi")],["Disetujui untuk dibahas",statusCount("Disetujui untuk dibahas")],["Ditolak",statusCount("Ditolak")]
+  ];
+  const summary=`<Worksheet ss:Name="RINGKASAN"><Table>${titleRow(settings.school,3)}${subtitleRow(`RINGKASAN LAPORAN USULAN RKAS TAHUN ANGGARAN ${settings.year}`,3)}${blankRow()}${row([cell("INDIKATOR","head"),cell("NILAI","head")])}${summaryRows.map((r,i)=>row([cell(r[0]),cell(r[1],i===6?"currency":"num")])).join("")}${blankRow()}${noteRow("Catatan: laporan ini merupakan hasil rekap data yang tersimpan pada aplikasi SIPRAKAS. Kelengkapan dan status verifikasi mengikuti data yang diinput oleh pengguna/verifikator.",3)}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><PageSetup><Layout x:Orientation="Portrait" x:PaperSize="9" x:Scale="95"/></PageSetup><FitToPage/><Print><ValidPrinterInfo/></Print></WorksheetOptions></Worksheet>`;
+
+  const styles=`<Styles>
+    <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="10"/></Style>
+    <Style ss:ID="title"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="14" ss:Bold="1"/></Style>
+    <Style ss:ID="subtitle"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="Arial" ss:Size="11" ss:Bold="1"/></Style>
+    <Style ss:ID="section"><Font ss:Bold="1" ss:Size="11"/></Style>
+    <Style ss:ID="head"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/><Font ss:Bold="1"/><Interior ss:Color="#D9EAF7" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
+    <Style ss:ID="note"><Alignment ss:Vertical="Top" ss:WrapText="1"/><Font ss:Italic="1" ss:Size="9"/></Style>
+    <Style ss:ID="num"><NumberFormat ss:Format="#,##0.##"/></Style>
+    <Style ss:ID="currency"><NumberFormat ss:Format="\"Rp\" #,##0"/></Style>
+    <Style ss:ID="total"><Font ss:Bold="1"/><Interior ss:Color="#E2F0D9" ss:Pattern="Solid"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
+  </Styles>`;
+  const xml=`<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${styles}${summary}${cover}${detail}${recap}${teacher}${bos}${activity}${complete}${verify}</Workbook>`;
+  downloadBlob(xml,`SIPRAKAS_${settings.year}_LAPORAN_RESMI_${new Date().toISOString().slice(0,10)}.xls`,"application/vnd.ms-excel");
+  toast("Excel laporan resmi berhasil dibuat");
+}
 function downloadBlob(data,name,type){let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function backup(){let payload={app:"SIPRAKAS 2027",school:settings.school,year:settings.year,backupAt:new Date().toISOString(),settings,submissions:rows};downloadBlob(JSON.stringify(payload,null,2),"SIPRAKAS_2027_BACKUP_"+new Date().toISOString().slice(0,10)+".json","application/json");localStorage.setItem("siprakas_last_backup",new Date().toISOString());renderBackup();toast("Backup JSON berhasil dibuat")}
 async function restore(file){try{let data=JSON.parse(await file.text());if(!Array.isArray(data.submissions)||!data.settings)throw Error("Struktur backup tidak valid");if(!confirm(`Restore akan mengganti ${rows.length} data saat ini dengan ${data.submissions.length} data dari backup. Lanjutkan?`))return;backup();await clearStore();for(let r of data.submissions)await put(r);settings=data.settings;await setMeta("settings",settings);rows=await getAll();fillSettings();refreshLists();renderAllViews();toast("Restore berhasil")}catch(e){toast("Restore gagal: "+e.message)}}
