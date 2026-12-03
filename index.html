@@ -1,0 +1,2958 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pendataan Usulan RKAS BOS TA 2027</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (XLSX) untuk ekspor multi-sheet Excel -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Pengaturan dasar tipografi dan scrollbar halus */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Hilangkan spinner pada input angka untuk tampilan yang lebih bersih */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Animasi toast notifikasi */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .toast-enter {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+
+    /* Styling tab navigasi aktif */
+    .nav-tab-btn[aria-selected="true"] {
+      background-color: #059669;
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(5, 150, 105, 0.25);
+    }
+    .nav-tab-btn[aria-selected="false"] {
+      background-color: #f1f5f9;
+      color: #334155;
+    }
+    .nav-tab-btn[aria-selected="false"]:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased">
+
+  <!-- Toast / Message Box Non-Alert -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Modal Konfirmasi Custom (Pengganti confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+      <div class="flex items-start gap-3.5">
+        <div id="confirmIconWrap" class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+          </svg>
+        </div>
+        <div class="flex-1">
+          <h3 id="confirmTitle" class="text-base font-semibold text-slate-900">Konfirmasi Tindakan</h3>
+          <p id="confirmMessage" class="mt-1 text-sm text-slate-600 leading-relaxed">Apakah Anda yakin ingin melanjutkan?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+          Batal
+        </button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition cursor-pointer">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header Aplikasi -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+                Pendataan Usulan RKAS BOS Tahun Anggaran 2027
+              </h1>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                TA 2027
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Rekapitulasi kebutuhan guru &amp; tenaga kependidikan (tendik) berbasis kategori RKAS BOS &amp; 8 SNP sebelum input ARKAS
+            </p>
+          </div>
+        </div>
+
+        <!-- Aksi Cepat Header -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <button
+            id="btnExportExcel"
+            type="button"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-xs transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            <span>Ekspor Excel (.xlsx)</span>
+          </button>
+
+          <button
+            id="btnResetSample"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 transition cursor-pointer"
+            title="Kembalikan data contoh awal"
+          >
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            <span>Reset Contoh</span>
+          </button>
+      <!-- Menu Navigasi Utama 4 Tab -->
+      <nav aria-label="Menu Navigasi Aplikasi" class="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center gap-2">
+        <button
+          id="navTabForm"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-tab="form"
+          class="nav-tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          <span>1. Form Pengajuan</span>
+        </button>
+
+        <button
+          id="navTabGabungan"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-tab="gabungan"
+          class="nav-tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3" />
+          </svg>
+          <span>2. Rekap Barang &amp; Kegiatan (Gabungan)</span>
+          <span id="navBadgeTotalGabungan" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-black/10">0</span>
+        </button>
+
+        <button
+          id="navTabData"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-tab="data"
+          class="nav-tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+          </svg>
+          <span>3. Data Usulan Mentah</span>
+          <span id="navBadgeTotalData" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-black/10">0</span>
+        </button>
+
+        <button
+          id="navTabRekap"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-tab="rekap"
+          class="nav-tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z" />
+          </svg>
+          <span>4. Rekap &amp; Ekspor Excel</span>
+        </button>
+      </nav>
+
+      <!-- Catatan Informasi Regulasi / Tahapan Penyusunan -->
+      <div class="mt-3.5 bg-emerald-50/80 border border-emerald-200/80 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-emerald-900">
+        <div class="flex items-start sm:items-center gap-2">
+          <svg class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5 sm:mt-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+          </svg>
+          <span>
+            <strong>Panduan Tim BOS:</strong> Gunakan form di bawah untuk menjaring aspirasi guru &amp; tendik. Kategori disusun berdasarkan komponen belanja &amp; 8 Standar Nasional Pendidikan (SNP) untuk mempermudah pemetaan ke aplikasi resmi <strong>ARKAS 2027</strong> (sesuaikan plafon, SSH daerah, serta ketentuan batas belanja seperti honor &amp; buku sesuai regulasi BOSP berlaku).
+          </span>
+        </div>
+        <span id="storageStatus" class="font-medium text-emerald-700 shrink-0">Tersimpan otomatis di browser</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Ringkasan Statistik Utama -->
+    <section aria-label="Ringkasan Anggaran" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Total Anggaran -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Usulan Anggaran</span>
+          <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+        </div>
+        <p id="statTotalAnggaran" class="mt-2.5 text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">Rp0</p>
+        <p id="statSubAnggaran" class="mt-1 text-xs text-slate-500">Akumulasi seluruh usulan masuk</p>
+      </div>
+
+      <!-- Jumlah Item Usulan -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Jumlah Usulan</span>
+          <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z" />
+            </svg>
+          </span>
+        </div>
+        <p id="statJumlahUsulan" class="mt-2.5 text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">0 Item</p>
+        <p id="statJumlahPengaju" class="mt-1 text-xs text-slate-500">Dari 0 pengaju guru &amp; tendik</p>
+      </div>
+
+      <!-- Usulan Disetujui -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Status Disetujui</span>
+          <span class="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+        </div>
+        <p id="statDisetujuiNilai" class="mt-2.5 text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums">Rp0</p>
+        <p id="statDisetujuiCount" class="mt-1 text-xs text-slate-500">0 usulan disetujui sementara</p>
+      </div>
+
+      <!-- Kategori Terbesar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kategori Terbesar</span>
+          <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+            </svg>
+          </span>
+        </div>
+        <p id="statTopKategoriName" class="mt-2.5 text-sm sm:text-base font-bold text-slate-900 line-clamp-1">-</p>
+        <p id="statTopKategoriNilai" class="mt-1 text-xs text-slate-500 tabular-nums">Rp0</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL 1: FORM PENGAJUAN (MULTI-ITEM TANPA ULANG IDENTITAS + CEPAT)     -->
+    <!-- ===================================================================== -->
+    <section id="panelForm" aria-label="Form Pengajuan RKAS BOS 2027" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Form Input Usulan Guru & Tendik -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="formHeading" class="text-base sm:text-lg font-bold text-slate-900">
+                Form Input Usulan RKAS BOS 2027
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Satu guru/tendik dapat memasukkan banyak item tanpa mengetik ulang nama &amp; jabatan/unit
+              </p>
+            </div>
+            <span id="editBadge" class="hidden px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+              Mode Edit
+            </span>
+          </div>
+
+          <form id="usulanForm" class="p-6 space-y-5" novalidate>
+            <input type="hidden" id="editId" value="" />
+
+            <!-- Banner Profil Pengaju Aktif & Kontrol Kunci Identitas -->
+            <div class="rounded-xl border border-emerald-200/90 bg-emerald-50/60 p-4 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                  <span class="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                    Profil Identitas Pengaju Aktif
+                  </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-900 bg-white px-3 py-1.5 rounded-lg border border-emerald-200 cursor-pointer select-none">
+                    <input id="lockIdentityCheckbox" type="checkbox" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                    <span>Kunci &amp; Simpan Identitas Pengaju</span>
+                  </label>
+                  <button
+                    id="btnGantiPengaju"
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 transition cursor-pointer"
+                  >
+                    Ganti Pengaju / Reset Identitas
+                  </button>
+                </div>
+              </div>
+
+              <div id="activeIdentitySummary" class="text-xs text-slate-700 bg-white/80 rounded-lg px-3 py-2 border border-emerald-100 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Pengaju aktif: <strong id="activeIdentityText" class="text-slate-900">Belum diisi</strong>
+                </span>
+                <span id="activeIdentityItemCount" class="text-[11px] font-semibold text-emerald-700">
+                  0 usulan tercatat atas nama ini
+                </span>
+              </div>
+
+              <!-- Baris 1: Nama Pengaju & Jabatan/Unit Kerja -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="namaPengaju" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Nama Pengaju <span class="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="namaPengaju"
+                    type="text"
+                    required
+                    placeholder="Contoh: Budi Santoso, S.Pd."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                  />
+                </div>
+
+                <div>
+                  <label for="jabatanUnit" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Jabatan / Unit Kerja <span class="text-rose-500">*</span>
+                  </label>
+                  <select
+                    id="jabatanUnit"
+                    required
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                  >
+                    <option value="">-- Pilih Jabatan / Unit Kerja --</option>
+                    <option value="Guru Kelas">Guru Kelas</option>
+                    <option value="Guru Mapel">Guru Mapel</option>
+                    <option value="Kepala Lab">Kepala Lab</option>
+                    <option value="Pustakawan">Pustakawan</option>
+                    <option value="Tenaga Administrasi/TU">Tenaga Administrasi/TU</option>
+                    <option value="Sarpras">Sarpras</option>
+                    <option value="Waka / Koordinator Program">Waka / Koordinator Program</option>
+                    <option value="BK / Kesiswaan">BK / Kesiswaan</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Baris 2: Jenis Usulan & Kategori RKAS BOS 2027 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="jenisUsulan" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Jenis Usulan <span class="text-rose-500">*</span>
+                </label>
+                <select
+                  id="jenisUsulan"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                >
+                  <option value="">-- Pilih Jenis Usulan --</option>
+                  <option value="Barang">Barang</option>
+                  <option value="Jasa">Jasa</option>
+                  <option value="Kegiatan">Kegiatan</option>
+                  <option value="Pemeliharaan">Pemeliharaan</option>
+                  <option value="Buku/Perpustakaan">Buku/Perpustakaan</option>
+                  <option value="Honor">Honor</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="kategoriRkas" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Kategori RKAS BOS 2027 <span class="text-rose-500">*</span>
+                </label>
+                <select
+                  id="kategoriRkas"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                >
+                  <option value="">-- Pilih Kategori RKAS BOS 2027 --</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Info Singkat Kategori Terpilih -->
+            <div id="kategoriHintBox" class="hidden rounded-xl bg-slate-50 border border-slate-200/90 px-3.5 py-2.5 text-xs text-slate-600">
+              <span class="font-semibold text-slate-800">Acuan Komponen / SNP:</span>
+              <span id="kategoriHintText">-</span>
+            </div>
+
+            <!-- Baris 3: Nama Barang / Kegiatan / Uraian Kebutuhan -->
+            <div>
+              <label for="namaKebutuhan" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Nama Barang / Kegiatan / Uraian Kebutuhan <span class="text-rose-500">*</span>
+              </label>
+              <input
+                id="namaKebutuhan"
+                type="text"
+                required
+                placeholder="Contoh: Kertas HVS A4 70 gsm / Workshop Penyusunan Perangkat Ajar / Servis AC Ruang Guru"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+              />
+            </div>
+
+            <!-- Baris 4: Spesifikasi / Keterangan & Rencana Triwulan -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="spesifikasi" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Spesifikasi / Keterangan Tambahan
+                </label>
+                <input
+                  id="spesifikasi"
+                  type="text"
+                  placeholder="Contoh: 70 gram, merek standar, termasuk pajak/ongkir"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                />
+              </div>
+
+              <div>
+                <label for="triwulan" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Rencana Triwulan Pelaksanaan <span class="text-rose-500">*</span>
+                </label>
+                <select
+                  id="triwulan"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                >
+                  <option value="Triwulan I">Triwulan I (Jan – Mar)</option>
+                  <option value="Triwulan II">Triwulan II (Apr – Jun)</option>
+                  <option value="Triwulan III">Triwulan III (Jul – Sep)</option>
+                  <option value="Triwulan IV">Triwulan IV (Okt – Des)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Baris 5: Volume, Satuan, Harga Satuan -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label for="volume" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Volume / Jumlah <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  id="volume"
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  required
+                  placeholder="0"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder-slate-400 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                />
+              </div>
+
+              <div>
+                <label for="satuan" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Satuan <span class="text-rose-500">*</span>
+                </label>
+                <select
+                  id="satuan"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                >
+                  <option value="Unit">Unit</option>
+                  <option value="Paket">Paket</option>
+                  <option value="Eksemplar">Eksemplar</option>
+                  <option value="Rim">Rim</option>
+                  <option value="Bulan">Bulan</option>
+                  <option value="Orang/Bulan">Orang/Bulan</option>
+                  <option value="Kegiatan">Kegiatan</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="hargaSatuan" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Harga Satuan (Rp) <span class="text-rose-500">*</span>
+                </label>
+                <div class="relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500">Rp</span>
+                  <input
+                    id="hargaSatuan"
+                    type="text"
+                    inputmode="numeric"
+                    required
+                    placeholder="0"
+                    class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder-slate-400 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Baris 6: Prioritas / Status Usulan & Kalkulasi Total Otomatis -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+              <div>
+                <label for="statusUsulan" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Prioritas / Status Usulan <span class="text-rose-500">*</span>
+                </label>
+                <select
+                  id="statusUsulan"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+                >
+                  <option value="Prioritas Tinggi / Menunggu Verifikasi">Prioritas Tinggi / Menunggu Verifikasi</option>
+                  <option value="Disetujui">Disetujui</option>
+                  <option value="Ditunda">Ditunda</option>
+                </select>
+              </div>
+
+              <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 flex flex-col justify-center">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                  Total Anggaran Otomatis (Vol × Harga)
+                </span>
+                <span id="previewTotalAnggaran" class="text-lg sm:text-xl font-bold text-emerald-700 tabular-nums mt-0.5">
+                  Rp0
+                </span>
+              </div>
+            </div>
+
+            <!-- Tombol Submit Multi-Item, Simpan Biasa & Batal Edit -->
+            <div class="pt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100">
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="btnCancelEdit"
+                  type="button"
+                  class="hidden px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+                >
+                  Batal Edit
+                </button>
+                <button
+                  id="btnResetForm"
+                  type="button"
+                  class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-300 transition cursor-pointer"
+                >
+                  Bersihkan Item
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="btnSaveAndAddMore"
+                  type="button"
+                  class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 transition cursor-pointer"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                  </svg>
+                  <span>Simpan &amp; Tambah Item Lain (Identitas Tetap)</span>
+                </button>
+
+                <button
+                  id="btnSubmitUsulan"
+                  type="submit"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-xs transition cursor-pointer"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                  <span id="submitBtnText">Simpan Usulan RKAS</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Kolom Kanan: Mode Input Cepat Multi-Baris & Antrean Pengaju Aktif -->
+        <div class="lg:col-span-5 space-y-6">
+          <!-- Mode Input Cepat Multi-Baris untuk Pengaju Aktif -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+              <h2 class="text-base font-bold text-slate-900">Input Cepat Multi-Item (Pengaju Sama)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Masukkan beberapa barang/kegiatan sekaligus atas nama pengaju yang sama tanpa mengulang identitas
+              </p>
+            </div>
+            <div class="p-5 space-y-3.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="quickJenis" class="block text-[11px] font-semibold text-slate-700 mb-1">Jenis Bawaan</label>
+                  <select id="quickJenis" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    <option value="Barang">Barang</option>
+                    <option value="Jasa">Jasa</option>
+                    <option value="Kegiatan">Kegiatan</option>
+                    <option value="Pemeliharaan">Pemeliharaan</option>
+                    <option value="Buku/Perpustakaan">Buku/Perpustakaan</option>
+                    <option value="Honor">Honor</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="quickTriwulan" class="block text-[11px] font-semibold text-slate-700 mb-1">Triwulan Bawaan</label>
+                  <select id="quickTriwulan" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                    <option value="Triwulan I">Triwulan I (Jan – Mar)</option>
+                    <option value="Triwulan II">Triwulan II (Apr – Jun)</option>
+                    <option value="Triwulan III">Triwulan III (Jul – Sep)</option>
+                    <option value="Triwulan IV">Triwulan IV (Okt – Des)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label for="quickKategori" class="block text-[11px] font-semibold text-slate-700 mb-1">Kategori RKAS BOS 2027 Bawaan</label>
+                <select id="quickKategori" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600">
+                  <option value="">-- Pilih Kategori RKAS BOS 2027 --</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="quickBatchInput" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Daftar Item (1 Baris = 1 Item: <span class="font-normal text-slate-500">Nama Item | Volume | Satuan | Harga Satuan | Spesifikasi</span>)
+                </label>
+                <textarea
+                  id="quickBatchInput"
+                  rows="4"
+                  placeholder="Contoh:&#10;Spidol Whiteboard | 24 | Paket | 35000 | Tinta hitam & biru&#10;Kertas Folio Bergaris | 10 | Rim | 52000 | 70 gsm"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600"
+                ></textarea>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <button
+                  id="btnFillQuickExample"
+                  type="button"
+                  class="text-xs font-medium text-emerald-700 hover:underline cursor-pointer"
+                >
+                  Isi contoh multi-baris
+                </button>
+                <button
+                  id="btnSaveQuickBatch"
+                  type="button"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
+                >
+                  <span>Simpan Semua Baris Cepat</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ringkasan Item Milik Pengaju Aktif -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Item Terinput oleh Pengaju Aktif</h2>
+                <p id="queueSubtitle" class="text-[11px] text-slate-500 mt-0.5">Menampilkan item sesuai nama pengaju pada form</p>
+              </div>
+              <span id="queueTotalBadge" class="text-xs font-bold text-emerald-700 tabular-nums">Rp0</span>
+            </div>
+            <div id="activeApplicantQueue" class="p-4 divide-y divide-slate-100 max-h-[260px] overflow-y-auto">
+              <!-- Diisi otomatis oleh JavaScript -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL 2: MENU KHUSUS REKAP BARANG & KEGIATAN (GABUNGAN)             -->
+    <!-- ===================================================================== -->
+    <section id="panelGabungan" aria-label="Rekap Barang dan Kegiatan Gabungan RKAS BOS 2027" class="hidden space-y-6">
+      <!-- Kartu Ringkasan Konsolidasi -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Jenis Item Unik</span>
+          <p id="gabStatUniqueItems" class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">0 Item</p>
+          <p id="gabStatFromRaw" class="mt-1 text-xs text-slate-500">Dikonsolidasi dari 0 baris usulan masuk</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Kuantitas Gabungan</span>
+          <p id="gabStatTotalQty" class="mt-2 text-2xl font-bold text-emerald-700 tabular-nums">0</p>
+          <p class="mt-1 text-xs text-slate-500">Akumulasi jumlah/volume lintas satuan</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Anggaran Gabungan</span>
+          <p id="gabStatTotalAnggaran" class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">Rp0</p>
+          <p class="mt-1 text-xs text-slate-500">Jumlah Gabungan × Harga Satuan</p>
+        </div>
+      </div>
+
+      <!-- Tabel Utama Rekap Gabungan Tanpa Nama & Jabatan/Unit Pengusul -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-slate-100 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                Rekap Barang &amp; Kegiatan Gabungan (RKAS BOS TA 2027)
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Daftar konsolidasi seluruh barang &amp; kegiatan dengan jumlah/volume yang sudah dijumlahkan — tanpa kolom nama maupun unit/jabatan pengusul
+              </p>
+            </div>
+
+            <button
+              id="btnExportGabunganTabExcel"
+              type="button"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>Ekspor Gabungan ke Excel (.xlsx)</span>
+            </button>
+          </div>
+
+          <!-- Opsi Penggabungan -->
+          <div class="rounded-xl border border-emerald-200/90 bg-emerald-50/70 p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-emerald-950">
+            <div class="space-y-0.5">
+              <p class="font-bold text-emerald-900">Penggabungan Otomatis Item Sama</p>
+              <p class="text-emerald-800">
+                Item dengan nama sama (diabaikan huruf besar/kecil &amp; spasi ekstra), kategori, satuan, dan harga satuan sama akan dijumlahkan volumenya (misal: 2 rim + 1 rim = 3 rim).
+              </p>
+            </div>
+            <label class="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-emerald-200 font-semibold text-slate-800 shrink-0 cursor-pointer select-none">
+              <input id="gabMergeDiffPriceCheckbox" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+              <span>Gabungkan juga walau harga satuan berbeda</span>
+            </label>
+          </div>
+
+          <!-- Pencarian & Filter Kategori pada Rekap Gabungan -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div class="md:col-span-6 relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+              <input
+                id="gabSearchInput"
+                type="text"
+                placeholder="Cari nama barang/kegiatan, kategori, jenis, atau triwulan..."
+                class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+              />
+            </div>
+
+            <div class="md:col-span-4">
+              <select
+                id="gabFilterKategori"
+                aria-label="Filter Kategori pada Rekap Gabungan"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+              >
+                <option value="">Semua Kategori RKAS BOS 2027</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2 flex items-center justify-end">
+              <button
+                id="btnGabResetFilter"
+                type="button"
+                class="w-full px-3 py-2 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer"
+              >
+                Reset Filter
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left">
+            <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+              <tr>
+                <th scope="col" class="py-3.5 pl-4 pr-2 sm:pl-6 w-12">No</th>
+                <th scope="col" class="py-3.5 px-3 min-w-[240px]">Nama Barang / Kegiatan</th>
+                <th scope="col" class="py-3.5 px-3 min-w-[210px]">Kategori RKAS BOS 2027</th>
+                <th scope="col" class="py-3.5 px-3 min-w-[125px]">Jenis</th>
+                <th scope="col" class="py-3.5 px-3 text-right min-w-[125px]">Jumlah</th>
+                <th scope="col" class="py-3.5 px-3 min-w-[105px]">Satuan</th>
+                <th scope="col" class="py-3.5 px-3 text-right min-w-[135px]">Harga Satuan</th>
+                <th scope="col" class="py-3.5 px-3 text-right min-w-[145px]">Total Harga</th>
+                <th scope="col" class="py-3.5 px-3 min-w-[140px]">Rencana Triwulan</th>
+                <th scope="col" class="py-3.5 pl-3 pr-4 sm:pr-6 text-center min-w-[125px]">Jumlah Usulan Masuk</th>
+              </tr>
+            </thead>
+            <tbody id="gabunganTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm bg-white">
+              <!-- Diisi oleh JavaScript -->
+            </tbody>
+            <tfoot id="gabunganTableFoot" class="bg-slate-50/90 border-t-2 border-slate-200 font-semibold text-slate-900">
+              <tr>
+                <td colspan="7" class="py-3.5 pl-4 pr-3 sm:pl-6 text-right text-xs uppercase tracking-wider text-slate-600">
+                  Total Anggaran Gabungan:
+                </td>
+                <td id="gabTableTotalAnggaran" class="py-3.5 px-3 text-right text-sm font-bold text-emerald-700 tabular-nums">
+                  Rp0
+                </td>
+                <td colspan="2" class="py-3.5 pl-3 pr-4 sm:pr-6"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div id="gabEmptyStateBox" class="hidden py-14 px-6 text-center">
+          <h3 class="text-sm font-semibold text-slate-900">Belum ada barang atau kegiatan gabungan untuk ditampilkan</h3>
+          <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+            Tambahkan usulan pada menu Form Pengajuan atau sesuaikan filter pencarian/kategori.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL 3: MENU TAMPILAN DATA USULAN MENTAH & DIGABUNG (LENGKAP)       -->
+    <!-- ===================================================================== -->
+    <section id="panelData" aria-label="Tampilan Data Usulan RKAS BOS 2027" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-slate-100 space-y-4">
+          <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                Tampilan Data Usulan Guru &amp; Tendik (RKAS BOS 2027)
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Beralih antara seluruh baris usulan mentah atau mode penggabungan otomatis untuk data yang sama
+              </p>
+            </div>
+
+            <!-- Kontrol Mode Tampilan: Mentah vs Digabung -->
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                <button
+                  id="btnModeRaw"
+                  type="button"
+                  class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-slate-900 shadow-2xs"
+                >
+                  Tampilan Mentah / Semua Baris
+                </button>
+                <button
+                  id="btnModeMerged"
+                  type="button"
+                  class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900"
+                >
+                  Tampilan Digabung (Data Sama Digabung)
+                </button>
+              </div>
+
+              <button
+                id="btnExportCurrentViewExcel"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                <span>Ekspor Tampilan Ini (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Penjelasan Aturan Penggabungan & Toggle Triwulan -->
+          <div id="mergeRuleBanner" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-emerald-950">
+            <div class="space-y-1">
+              <p class="font-bold text-emerald-900">Aturan Penggabungan Data Sama:</p>
+              <p class="text-emerald-800 leading-relaxed">
+                Item digabung apabila memiliki kesamaan <strong>Kategori RKAS BOS 2027</strong>, <strong>Jenis Usulan</strong>, <strong>Nama/Uraian Item</strong> (diabaikan huruf besar/kecil &amp; spasi berlebih), <strong>Satuan</strong>, dan <strong>Harga Satuan</strong>. Volume otomatis dijumlahkan dan Total Anggaran dihitung ulang.
+              </p>
+            </div>
+            <label class="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-emerald-200 font-semibold text-slate-800 shrink-0 cursor-pointer select-none">
+              <input id="mergeIncludeTriwulanCheckbox" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+              <span>Pertimbangkan Rencana Triwulan saat menggabung</span>
+            </label>
+          </div>
+
+          <!-- Status Jumlah & Tombol Reset Filter -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="filteredCountBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+              Menampilkan 0 data
+            </span>
+            <button
+              id="btnResetFilters"
+              type="button"
+              class="px-3 py-1 rounded-full text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+            >
+              Reset Filter
+            </button>
+          </div>
+
+          <!-- Baris Pencarian & Filter Multi-Kriteria -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <!-- Pencarian -->
+            <div class="lg:col-span-2 relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+              <input
+                id="searchInput"
+                type="text"
+                placeholder="Cari nama pengaju, jabatan, barang/kegiatan, spesifikasi..."
+                class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+              />
+            </div>
+
+            <!-- Filter Kategori -->
+            <div>
+              <select
+                id="filterKategori"
+                aria-label="Filter Kategori RKAS"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+              >
+                <option value="">Semua Kategori RKAS</option>
+              </select>
+            </div>
+
+            <!-- Filter Jenis Usulan -->
+            <div>
+              <select
+                id="filterJenis"
+                aria-label="Filter Jenis Usulan"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+              >
+                <option value="">Semua Jenis Usulan</option>
+                <option value="Barang">Barang</option>
+                <option value="Jasa">Jasa</option>
+                <option value="Kegiatan">Kegiatan</option>
+                <option value="Pemeliharaan">Pemeliharaan</option>
+                <option value="Buku/Perpustakaan">Buku/Perpustakaan</option>
+                <option value="Honor">Honor</option>
+              </select>
+            </div>
+
+            <!-- Filter Triwulan & Status -->
+            <div class="grid grid-cols-2 gap-2">
+              <select
+                id="filterTriwulan"
+                aria-label="Filter Triwulan"
+                class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+              >
+                <option value="">Semua TW</option>
+                <option value="Triwulan I">TW I</option>
+                <option value="Triwulan II">TW II</option>
+                <option value="Triwulan III">TW III</option>
+                <option value="Triwulan IV">TW IV</option>
+              </select>
+
+              <select
+                id="filterStatus"
+                aria-label="Filter Status Usulan"
+                class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition"
+              >
+                <option value="">Semua Status</option>
+                <option value="Prioritas Tinggi / Menunggu Verifikasi">Prioritas Tinggi</option>
+                <option value="Disetujui">Disetujui</option>
+                <option value="Ditunda">Ditunda</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Responsif (Header Dinamis Sesuai Mode Mentah / Digabung) -->
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left">
+            <thead id="usulanTableHead" class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+              <!-- Diisi otomatis oleh JavaScript -->
+            </thead>
+            <tbody id="usulanTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm bg-white">
+              <!-- Baris data dirender oleh JavaScript -->
+            </tbody>
+            <tfoot id="usulanTableFoot" class="bg-slate-50/90 border-t-2 border-slate-200 font-semibold text-slate-900">
+              <tr>
+                <td colspan="6" class="py-3.5 pl-4 pr-3 sm:pl-6 text-right text-xs uppercase tracking-wider text-slate-600">
+                  Total Anggaran (Data Ditampilkan):
+                </td>
+                <td id="tableTotalFiltered" class="py-3.5 px-3 text-right text-sm font-bold text-emerald-700 tabular-nums">
+                  Rp0
+                </td>
+                <td colspan="2" class="py-3.5 pl-3 pr-4 sm:pr-6"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- State Kosong -->
+        <div id="emptyStateBox" class="hidden py-14 px-6 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+            </svg>
+          </div>
+          <h3 class="text-sm font-semibold text-slate-900">Belum ada data usulan yang sesuai</h3>
+          <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+            Tambahkan usulan baru melalui tab Form Pengajuan, ubah kata kunci pencarian/filter, atau klik "Reset Contoh" untuk memuat data awal.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL 3: MENU REKAP & EKSPOR EXCEL                                    -->
+    <!-- ===================================================================== -->
+    <section id="panelRekap" aria-label="Rekap dan Ekspor Excel RKAS BOS 2027" class="hidden space-y-6">
+      <!-- Kartu Opsi Ekspor Excel Terstruktur -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Pusat Rekapitulasi &amp; Ekspor Excel (.xlsx)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Unduh berkas Excel yang rapi dengan lebar kolom proporsional, format angka/Rupiah jelas, serta sheet rekapitulasi
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="btnExportWorkbookMerged"
+              type="button"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>Ekspor Excel (Data Digabung + Lengkap)</span>
+            </button>
+            <button
+              id="btnExportWorkbookRaw"
+              type="button"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer"
+            >
+              <span>Ekspor Excel (Data Mentah + Rekap)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+            <p class="font-bold text-slate-800">Sheet 1: Rekap Gabungan RKAS</p>
+            <p class="text-slate-500 mt-1">Data gabungan tanpa nama/unit pengusul, jumlah/volume sudah dijumlahkan, harga satuan &amp; total harga rapi.</p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+            <p class="font-bold text-slate-800">Sheet 2: Rekap Kategori</p>
+            <p class="text-slate-500 mt-1">Ringkasan anggaran, jumlah item, dan persentase per kategori RKAS BOS 2027 &amp; 8 SNP.</p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+            <p class="font-bold text-slate-800">Sheet 3: Rekap Triwulan</p>
+            <p class="text-slate-500 mt-1">Distribusi rencana pelaksanaan anggaran per Triwulan I – IV tahun 2027.</p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+            <p class="font-bold text-slate-800">Sheet 4: Data Mentah Usulan</p>
+            <p class="text-slate-500 mt-1">Seluruh baris pengajuan asli termasuk nama pengusul &amp; jabatan/unit untuk arsip tim BOS.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid Rekap per Kategori & Triwulan -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Rekap per Kategori RKAS BOS 2027</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Sebaran anggaran berdasarkan kategori &amp; 8 SNP</p>
+            </div>
+            <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+              8 Kategori
+            </span>
+          </div>
+          <div id="rekapKategoriContainer" class="p-5 divide-y divide-slate-100">
+            <!-- Diisi otomatis oleh JavaScript -->
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+            <h3 class="text-base font-bold text-slate-900">Rekap Rencana Triwulan (TA 2027)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Distribusi estimasi anggaran per triwulan pelaksanaan</p>
+          </div>
+          <div id="rekapTriwulanContainer" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <!-- Diisi otomatis oleh JavaScript -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Aplikasi Pendataan Usulan RKAS BOS Tahun Anggaran 2027 • Penyimpanan Lokal Browser</span>
+      <span>Ekspor Multi-Sheet Excel (.xlsx) via SheetJS</span>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * =========================================================================
+     * KONFIGURASI KATEGORI RKAS BOS TAHUN ANGGARAN 2027
+     * Mengelompokkan kebutuhan satuan pendidikan berdasarkan komponen belanja
+     * dana BOSP dan pemetaan 8 Standar Nasional Pendidikan (SNP) untuk
+     * memudahkan penyusunan RKAS sebelum penginputan ARKAS.
+     * =========================================================================
+     */
+    const RKAS_CATEGORIES_2027 = [
+      {
+        id: 'KAT-01',
+        name: 'Pengembangan Perpustakaan & Buku Teks/Nonteks',
+        snp: 'Standar Isi & Standar Sarana Prasarana',
+        description: 'Pengadaan buku teks utama/pendamping, buku bacaan/literasi, serta kebutuhan pengelolaan perpustakaan sesuai ketentuan BOSP.'
+      },
+      {
+        id: 'KAT-02',
+        name: 'Pelaksanaan Kegiatan Pembelajaran & Ekstrakurikuler',
+        snp: 'Standar Proses & Standar Kompetensi Lulusan',
+        description: 'Bahan habis pakai praktik/pembelajaran, media ajar, kegiatan kokurikuler/ekstrakurikuler, proyek penguatan profil/pembelajaran.'
+      },
+      {
+        id: 'KAT-03',
+        name: 'Pelaksanaan Kegiatan Asesmen & Evaluasi Pembelajaran',
+        snp: 'Standar Penilaian Pendidikan',
+        description: 'Penyusunan instrumen penilaian, penggandaan/pelaksanaan asesmen formatif/sumatif, dan pelaporan hasil belajar peserta didik.'
+      },
+      {
+        id: 'KAT-04',
+        name: 'Pelaksanaan Administrasi Kegiatan Sekolah & Operasional',
+        snp: 'Standar Pengelolaan & Standar Pembiayaan',
+        description: 'ATK perkantoran, penggandaan administrasi, konsumsi rapat/koordinasi kedinasan, serta kebutuhan administrasi satuan pendidikan.'
+      },
+      {
+        id: 'KAT-05',
+        name: 'Pengembangan Profesi Guru & Tenaga Kependidikan',
+        snp: 'Standar Pendidik & Tenaga Kependidikan',
+        description: 'Peningkatan kompetensi guru dan tendik, workshop/bimtek kurikulum, komunitas belajar, dan pelatihan teknis.'
+      },
+      {
+        id: 'KAT-06',
+        name: 'Pemeliharaan Sarana & Prasarana Sekolah',
+        snp: 'Standar Sarana & Prasarana',
+        description: 'Perawatan ringan/berkala ruang kelas, laboratorium, sanitasi, mebeler, dan peralatan agar tetap layak pakai.'
+      },
+      {
+        id: 'KAT-07',
+        name: 'Penyediaan Alat Multimedia & Teknologi Pembelajaran',
+        snp: 'Standar Sarana Prasarana & Standar Proses',
+        description: 'Perangkat TIK/multimedia pembelajaran, akses internet/penunjang digitalisasi pembelajaran, dan perlengkapan pendukungnya.'
+      },
+      {
+        id: 'KAT-08',
+        name: 'Pembayaran Honorarium Guru & Tenaga Kependidikan',
+        snp: 'Standar Pendidik & Tenaga Kependidikan',
+        description: 'Honorarium guru/tendik non-ASN yang memenuhi syarat sesuai regulasi pengelolaan dana BOSP yang berlaku (perhatikan batas persentase).'
+      }
+    ];
+
+    const STORAGE_KEY = 'rkas_bos_2027_usulan_v1';
+    const PROFILE_STORAGE_KEY = 'rkas_bos_2027_active_profile_v1';
+
+    // Contoh data awal agar operator langsung melihat contoh pengisian, penggabungan & ekspor
+    const SAMPLE_DATA_2027 = [
+      {
+        id: 'seed-1',
+        namaPengaju: 'Ibu Ani',
+        jabatanUnit: 'Guru Kelas',
+        jenisUsulan: 'Barang',
+        kategoriRkas: 'Pelaksanaan Administrasi Kegiatan Sekolah & Operasional',
+        namaKebutuhan: 'Kertas HVS A4 70gsm',
+        spesifikasi: 'Kertas HVS A4 70 gsm untuk administrasi & lembar kerja kelas',
+        volume: 2,
+        satuan: 'Rim',
+        hargaSatuan: 58000,
+        triwulan: 'Triwulan I',
+        statusUsulan: 'Disetujui',
+        updatedAt: '2026-12-01T08:00:00.000Z'
+      },
+      {
+        id: 'seed-2',
+        namaPengaju: 'Ibu Ida',
+        jabatanUnit: 'Tenaga Administrasi/TU',
+        jenisUsulan: 'Barang',
+        kategoriRkas: 'Pelaksanaan Administrasi Kegiatan Sekolah & Operasional',
+        namaKebutuhan: 'Kertas HVS A4 70gsm',
+        spesifikasi: 'Kebutuhan cetak administrasi persuratan & laporan',
+        volume: 1,
+        satuan: 'Rim',
+        hargaSatuan: 58000,
+        triwulan: 'Triwulan I',
+        statusUsulan: 'Disetujui',
+        updatedAt: '2026-12-01T08:30:00.000Z'
+      },
+      {
+        id: 'seed-3',
+        namaPengaju: 'Dra. Ratna Wulandari',
+        jabatanUnit: 'Pustakawan',
+        jenisUsulan: 'Buku/Perpustakaan',
+        kategoriRkas: 'Pengembangan Perpustakaan & Buku Teks/Nonteks',
+        namaKebutuhan: 'Buku Bacaan Literasi & Pengayaan Siswa',
+        spesifikasi: 'Kertas HVS, ilustrasi berwarna, jilid kuat untuk sudut baca & perpustakaan',
+        volume: 60,
+        satuan: 'Eksemplar',
+        hargaSatuan: 55000,
+        triwulan: 'Triwulan I',
+        statusUsulan: 'Disetujui',
+        updatedAt: '2026-12-01T09:00:00.000Z'
+      },
+      {
+        id: 'seed-4',
+        namaPengaju: 'Ahmad Fauzi, S.Pd.',
+        jabatanUnit: 'Guru Mapel',
+        jenisUsulan: 'Barang',
+        kategoriRkas: 'Pelaksanaan Kegiatan Pembelajaran & Ekstrakurikuler',
+        namaKebutuhan: 'Bahan Habis Pakai Praktikum IPA / Sains',
+        spesifikasi: 'Reagen dasar, kertas saring, pipet, dan bahan habis pakai lab',
+        volume: 4,
+        satuan: 'Paket',
+        hargaSatuan: 1250000,
+        triwulan: 'Triwulan II',
+        statusUsulan: 'Prioritas Tinggi / Menunggu Verifikasi',
+        updatedAt: '2026-12-01T09:15:00.000Z'
+      },
+      {
+        id: 'seed-5',
+        namaPengaju: 'Hendra Wijaya, S.Kom.',
+        jabatanUnit: 'Sarpras',
+        jenisUsulan: 'Pemeliharaan',
+        kategoriRkas: 'Pemeliharaan Sarana & Prasarana Sekolah',
+        namaKebutuhan: 'Pemeliharaan Rutin AC & Instalasi Listrik Ruang Guru/Lab',
+        spesifikasi: 'Cuci unit AC, pengecekan MCB, dan penggantian komponen ringan',
+        volume: 8,
+        satuan: 'Unit',
+        hargaSatuan: 225000,
+        triwulan: 'Triwulan I',
+        statusUsulan: 'Disetujui',
+        updatedAt: '2026-12-01T10:30:00.000Z'
+      },
+      {
+        id: 'seed-6',
+        namaPengaju: 'Siti Aminah, S.Pd.',
+        jabatanUnit: 'Guru Kelas',
+        jenisUsulan: 'Kegiatan',
+        kategoriRkas: 'Pengembangan Profesi Guru & Tenaga Kependidikan',
+        namaKebutuhan: 'Workshop Penyusunan Modul Ajar & Asesmen Formatif',
+        spesifikasi: 'Narasumber internal/praktisi, penggandaan materi, dan konsumsi kegiatan',
+        volume: 1,
+        satuan: 'Kegiatan',
+        hargaSatuan: 3500000,
+        triwulan: 'Triwulan II',
+        statusUsulan: 'Prioritas Tinggi / Menunggu Verifikasi',
+        updatedAt: '2026-12-01T11:00:00.000Z'
+      },
+      {
+        id: 'seed-7',
+        namaPengaju: 'Rizky Pratama, S.Pd.',
+        jabatanUnit: 'Guru Mapel',
+        jenisUsulan: 'Honor',
+        kategoriRkas: 'Pembayaran Honorarium Guru & Tenaga Kependidikan',
+        namaKebutuhan: 'Honorarium Guru/Tendik Non-ASN Sesuai Ketentuan',
+        spesifikasi: 'Usulan awal untuk verifikasi tim BOS dan kesesuaian aturan persentase BOSP',
+        volume: 2,
+        satuan: 'Orang/Bulan',
+        hargaSatuan: 1200000,
+        triwulan: 'Triwulan I',
+        statusUsulan: 'Ditunda',
+        updatedAt: '2026-12-01T14:00:00.000Z'
+      }
+    ];
+
+    // State aplikasi
+    let usulanList = [];
+    let activeTab = 'form'; // 'form' | 'gabungan' | 'data' | 'rekap'
+    let dataViewMode = 'raw'; // 'raw' | 'merged'
+    let lockIdentity = true;
+    let mergeIncludeTriwulan = false;
+    let gabAllowDifferentPrice = false;
+
+    // Referensi elemen DOM
+    const els = {
+      navTabForm: document.getElementById('navTabForm'),
+      navTabGabungan: document.getElementById('navTabGabungan'),
+      navTabData: document.getElementById('navTabData'),
+      navTabRekap: document.getElementById('navTabRekap'),
+      navBadgeTotalGabungan: document.getElementById('navBadgeTotalGabungan'),
+      navBadgeTotalData: document.getElementById('navBadgeTotalData'),
+
+      panelForm: document.getElementById('panelForm'),
+      panelGabungan: document.getElementById('panelGabungan'),
+      panelData: document.getElementById('panelData'),
+      panelRekap: document.getElementById('panelRekap'),
+
+      gabStatUniqueItems: document.getElementById('gabStatUniqueItems'),
+      gabStatFromRaw: document.getElementById('gabStatFromRaw'),
+      gabStatTotalQty: document.getElementById('gabStatTotalQty'),
+      gabStatTotalAnggaran: document.getElementById('gabStatTotalAnggaran'),
+      btnExportGabunganTabExcel: document.getElementById('btnExportGabunganTabExcel'),
+      gabMergeDiffPriceCheckbox: document.getElementById('gabMergeDiffPriceCheckbox'),
+      gabSearchInput: document.getElementById('gabSearchInput'),
+      gabFilterKategori: document.getElementById('gabFilterKategori'),
+      btnGabResetFilter: document.getElementById('btnGabResetFilter'),
+      gabunganTableBody: document.getElementById('gabunganTableBody'),
+      gabunganTableFoot: document.getElementById('gabunganTableFoot'),
+      gabTableTotalAnggaran: document.getElementById('gabTableTotalAnggaran'),
+      gabEmptyStateBox: document.getElementById('gabEmptyStateBox'),
+      kategoriRkas: document.getElementById('kategoriRkas'),
+      kategoriHintBox: document.getElementById('kategoriHintBox'),
+      kategoriHintText: document.getElementById('kategoriHintText'),
+      namaKebutuhan: document.getElementById('namaKebutuhan'),
+      spesifikasi: document.getElementById('spesifikasi'),
+      triwulan: document.getElementById('triwulan'),
+      volume: document.getElementById('volume'),
+      satuan: document.getElementById('satuan'),
+      hargaSatuan: document.getElementById('hargaSatuan'),
+      statusUsulan: document.getElementById('statusUsulan'),
+      previewTotalAnggaran: document.getElementById('previewTotalAnggaran'),
+
+      quickJenis: document.getElementById('quickJenis'),
+      quickTriwulan: document.getElementById('quickTriwulan'),
+      quickKategori: document.getElementById('quickKategori'),
+      quickBatchInput: document.getElementById('quickBatchInput'),
+      btnFillQuickExample: document.getElementById('btnFillQuickExample'),
+      btnSaveQuickBatch: document.getElementById('btnSaveQuickBatch'),
+      queueSubtitle: document.getElementById('queueSubtitle'),
+      queueTotalBadge: document.getElementById('queueTotalBadge'),
+      activeApplicantQueue: document.getElementById('activeApplicantQueue'),
+
+      statTotalAnggaran: document.getElementById('statTotalAnggaran'),
+      statSubAnggaran: document.getElementById('statSubAnggaran'),
+      statJumlahUsulan: document.getElementById('statJumlahUsulan'),
+      statJumlahPengaju: document.getElementById('statJumlahPengaju'),
+      statDisetujuiNilai: document.getElementById('statDisetujuiNilai'),
+      statDisetujuiCount: document.getElementById('statDisetujuiCount'),
+      statTopKategoriName: document.getElementById('statTopKategoriName'),
+      statTopKategoriNilai: document.getElementById('statTopKategoriNilai'),
+
+      rekapKategoriContainer: document.getElementById('rekapKategoriContainer'),
+      rekapTriwulanContainer: document.getElementById('rekapTriwulanContainer'),
+
+      btnModeRaw: document.getElementById('btnModeRaw'),
+      btnModeMerged: document.getElementById('btnModeMerged'),
+      btnExportCurrentViewExcel: document.getElementById('btnExportCurrentViewExcel'),
+      mergeRuleBanner: document.getElementById('mergeRuleBanner'),
+      mergeIncludeTriwulanCheckbox: document.getElementById('mergeIncludeTriwulanCheckbox'),
+
+      searchInput: document.getElementById('searchInput'),
+      filterKategori: document.getElementById('filterKategori'),
+      filterJenis: document.getElementById('filterJenis'),
+      filterTriwulan: document.getElementById('filterTriwulan'),
+      filterStatus: document.getElementById('filterStatus'),
+      btnResetFilters: document.getElementById('btnResetFilters'),
+      filteredCountBadge: document.getElementById('filteredCountBadge'),
+
+      usulanTableHead: document.getElementById('usulanTableHead'),
+      usulanTableBody: document.getElementById('usulanTableBody'),
+      usulanTableFoot: document.getElementById('usulanTableFoot'),
+      tableTotalFiltered: document.getElementById('tableTotalFiltered'),
+      emptyStateBox: document.getElementById('emptyStateBox'),
+
+      btnExportExcel: document.getElementById('btnExportExcel'),
+      btnExportWorkbookMerged: document.getElementById('btnExportWorkbookMerged'),
+      btnExportWorkbookRaw: document.getElementById('btnExportWorkbookRaw'),
+      btnResetSample: document.getElementById('btnResetSample'),
+      btnClearAll: document.getElementById('btnClearAll'),
+      storageStatus: document.getElementById('storageStatus'),
+
+      toastContainer: document.getElementById('toastContainer'),
+      confirmModal: document.getElementById('confirmModal'),
+      confirmTitle: document.getElementById('confirmTitle'),
+      confirmMessage: document.getElementById('confirmMessage'),
+      confirmCancelBtn: document.getElementById('confirmCancelBtn'),
+      confirmOkBtn: document.getElementById('confirmOkBtn')
+    };
+
+    /**
+     * Memformat angka ke format Rupiah Indonesia (contoh: Rp1.250.000)
+     */
+    function formatRupiah(amount) {
+      const safeNum = Number.isFinite(Number(amount)) ? Math.round(Number(amount)) : 0;
+      return 'Rp' + safeNum.toLocaleString('id-ID');
+    }
+
+    /**
+     * Memformat angka tanpa simbol Rp (untuk input harga satuan)
+     */
+    function formatNumberInput(val) {
+      const digits = String(val || '').replace(/\D/g, '');
+      if (!digits) return '';
+      return Number(digits).toLocaleString('id-ID');
+    }
+
+    /**
+     * Mengambil nilai numerik murni dari input harga satuan berformat titik ribuan
+     */
+    function parseHargaSatuan(formattedStr) {
+      const digits = String(formattedStr || '').replace(/\D/g, '');
+      return digits ? Number(digits) : 0;
+    }
+
+    /**
+     * Memformat angka volume (menghilangkan desimal berlebih jika bilangan bulat)
+     */
+    function formatVolume(vol) {
+      const num = Number(vol);
+      if (!Number.isFinite(num)) return '0';
+      return num.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+    }
+
+    /**
+     * Menampilkan notifikasi toast non-blocking
+     */
+    function showToast(message, type = 'success') {
+      const styles = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `toast-enter pointer-events-auto border rounded-xl px-4 py-3 shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ${styles[type] || styles.info}`;
+      toast.innerHTML = `
+        <span>${escapeHtml(message)}</span>
+        <button type="button" aria-label="Tutup notifikasi" class="text-white/75 hover:text-white font-bold px-1 cursor-pointer">✕</button>
+      `;
+
+      const closeBtn = toast.querySelector('button');
+      closeBtn.addEventListener('click', () => toast.remove());
+
+      els.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentElement) toast.remove();
+      }, 3600);
+    }
+
+    /**
+     * Modal konfirmasi kustom sebagai pengganti window.confirm()
+     */
+    function openConfirmModal({ title, message, okText = 'Ya, Lanjutkan', danger = false }) {
+      return new Promise((resolve) => {
+        els.confirmTitle.textContent = title;
+        els.confirmMessage.textContent = message;
+        els.confirmOkBtn.textContent = okText;
+
+        if (danger) {
+          els.confirmOkBtn.className = 'px-4 py-2.5 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition cursor-pointer';
+        } else {
+          els.confirmOkBtn.className = 'px-4 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition cursor-pointer';
+        }
+
+        els.confirmModal.classList.remove('hidden');
+        els.confirmModal.classList.add('flex');
+
+        const cleanup = (result) => {
+          els.confirmModal.classList.add('hidden');
+          els.confirmModal.classList.remove('flex');
+          els.confirmCancelBtn.removeEventListener('click', onCancel);
+          els.confirmOkBtn.removeEventListener('click', onOk);
+          resolve(result);
+        };
+
+        const onCancel = () => cleanup(false);
+        const onOk = () => cleanup(true);
+
+        els.confirmCancelBtn.addEventListener('click', onCancel);
+        els.confirmOkBtn.addEventListener('click', onOk);
+      });
+    }
+
+    /**
+     * Escape karakter HTML untuk keamanan rendering teks pengguna
+     */
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /**
+     * Mengisi opsi kategori RKAS pada form input dan dropdown filter
+     */
+    function populateCategories() {
+      RKAS_CATEGORIES_2027.forEach((cat) => {
+        const optForm = document.createElement('option');
+        optForm.value = cat.name;
+        optForm.textContent = cat.name;
+        els.kategoriRkas.appendChild(optForm);
+
+        const optQuick = document.createElement('option');
+        optQuick.value = cat.name;
+        optQuick.textContent = cat.name;
+        els.quickKategori.appendChild(optQuick);
+
+        const optGabFilter = document.createElement('option');
+        optGabFilter.value = cat.name;
+        optGabFilter.textContent = cat.name;
+        els.gabFilterKategori.appendChild(optGabFilter);
+
+        const optFilter = document.createElement('option');
+        optFilter.value = cat.name;
+        optFilter.textContent = cat.name;
+        els.filterKategori.appendChild(optFilter);
+      });
+      if (RKAS_CATEGORIES_2027.length > 1) {
+        els.quickKategori.value = RKAS_CATEGORIES_2027[1].name;
+      }
+    }
+
+    /**
+     * Berpindah menu navigasi tab utama ('form' | 'gabungan' | 'data' | 'rekap')
+     */
+    function switchTab(tabName) {
+      activeTab = tabName;
+
+      const tabs = [
+        { key: 'form', btn: els.navTabForm, panel: els.panelForm },
+        { key: 'gabungan', btn: els.navTabGabungan, panel: els.panelGabungan },
+        { key: 'data', btn: els.navTabData, panel: els.panelData },
+        { key: 'rekap', btn: els.navTabRekap, panel: els.panelRekap }
+      ];
+
+      tabs.forEach((t) => {
+        const isSelected = t.key === tabName;
+        t.btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        if (isSelected) {
+          t.panel.classList.remove('hidden');
+        } else {
+          t.panel.classList.add('hidden');
+        }
+      });
+
+      if (tabName === 'gabungan') {
+        renderGabunganView();
+      } else if (tabName === 'data') {
+        renderTable();
+      } else if (tabName === 'rekap') {
+        renderRekapKategori();
+        renderRekapTriwulan();
+      }
+    }
+
+    /**
+     * Menyimpan profil identitas pengaju aktif ke localStorage
+     */
+    function saveActiveProfileToStorage() {
+      try {
+        const profile = {
+          namaPengaju: els.namaPengaju.value.trim(),
+          jabatanUnit: els.jabatanUnit.value,
+          lockIdentity: els.lockIdentityCheckbox.checked
+        };
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+      } catch (err) {
+        console.error('Gagal menyimpan profil pengaju:', err);
+      }
+    }
+
+    /**
+     * Memuat profil identitas pengaju aktif dari localStorage
+     */
+    function loadActiveProfileFromStorage() {
+      try {
+        const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+        if (!raw) return;
+        const profile = JSON.parse(raw);
+        if (profile && typeof profile === 'object') {
+          lockIdentity = profile.lockIdentity !== undefined ? Boolean(profile.lockIdentity) : true;
+          els.lockIdentityCheckbox.checked = lockIdentity;
+          if (lockIdentity) {
+            if (profile.namaPengaju) els.namaPengaju.value = profile.namaPengaju;
+            if (profile.jabatanUnit) els.jabatanUnit.value = profile.jabatanUnit;
+          }
+        }
+      } catch (err) {
+        console.error('Gagal memuat profil pengaju:', err);
+      }
+    }
+
+    /**
+     * Memperbarui banner profil pengaju aktif dan daftar antrean item milik pengaju tersebut
+     */
+    function renderActiveApplicantPanel() {
+      const nama = els.namaPengaju.value.trim();
+      const jabatan = els.jabatanUnit.value.trim();
+
+      if (!nama && !jabatan) {
+        els.activeIdentityText.textContent = 'Belum diisi';
+        els.activeIdentityItemCount.textContent = '0 usulan tercatat atas nama ini';
+        els.queueSubtitle.textContent = 'Isi nama pengaju pada form untuk melihat daftar itemnya';
+        els.queueTotalBadge.textContent = 'Rp0';
+        els.activeApplicantQueue.innerHTML = `
+          <p class="py-6 text-center text-xs text-slate-400">
+            Belum ada nama pengaju aktif. Masukkan nama guru atau tendik untuk memulai pengajuan multi-item.
+          </p>
+        `;
+        return;
+      }
+
+      els.activeIdentityText.textContent = jabatan ? `${nama || '(Nama belum diisi)'} — ${jabatan}` : nama;
+
+      const matchingItems = usulanList.filter((item) => {
+        if (!nama) return false;
+        return (item.namaPengaju || '').trim().toLowerCase() === nama.toLowerCase();
+      });
+
+      const totalApplicant = matchingItems.reduce(
+        (sum, item) => sum + (Number(item.volume) || 0) * (Number(item.hargaSatuan) || 0),
+        0
+      );
+
+      els.activeIdentityItemCount.textContent = `${matchingItems.length} item (${formatRupiah(totalApplicant)})`;
+      els.queueSubtitle.textContent = nama ? `Pengaju: ${nama}` : 'Menunggu nama pengaju';
+      els.queueTotalBadge.textContent = formatRupiah(totalApplicant);
+
+      if (matchingItems.length === 0) {
+        els.activeApplicantQueue.innerHTML = `
+          <p class="py-6 text-center text-xs text-slate-400">
+            Belum ada item usulan tersimpan atas nama <strong>${escapeHtml(nama)}</strong>.
+          </p>
+        `;
+        return;
+      }
+
+      els.activeApplicantQueue.innerHTML = matchingItems.map((item, idx) => {
+        const subtotal = (Number(item.volume) || 0) * (Number(item.hargaSatuan) || 0);
+        return `
+          <div class="py-2.5 first:pt-1 last:pb-1 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-slate-900 truncate">
+                <span class="text-emerald-700 mr-1">${idx + 1}.</span>${escapeHtml(item.namaKebutuhan)}
+              </p>
+              <p class="text-[11px] text-slate-500 mt-0.5 truncate">
+                ${formatVolume(item.volume)} ${escapeHtml(item.satuan)} × ${formatRupiah(item.hargaSatuan)} • ${escapeHtml(item.triwulan)}
+              </p>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="text-xs font-bold text-emerald-700 tabular-nums block">${formatRupiah(subtotal)}</span>
+              <button
+                type="button"
+                onclick="startEditUsulan('${escapeHtml(item.id)}')"
+                class="text-[11px] font-medium text-slate-600 hover:text-emerald-700 cursor-pointer"
+              >
+                Edit
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Mengganti pengaju / mereset identitas pengaju pada form
+     */
+    function handleGantiPengaju() {
+      els.namaPengaju.value = '';
+      els.jabatanUnit.value = '';
+      if (els.editId.value) {
+        resetFormMode(false);
+      } else {
+        resetItemFieldsOnly();
+      }
+      saveActiveProfileToStorage();
+      renderActiveApplicantPanel();
+      els.namaPengaju.focus();
+      showToast('Identitas pengaju direset. Silakan masukkan nama guru/tendik berikutnya.', 'info');
+    }
+
+    /**
+     * Menampilkan informasi acuan SNP & komponen dari kategori terpilih
+     */
+    function updateCategoryHint() {
+      const selectedName = els.kategoriRkas.value;
+      const found = RKAS_CATEGORIES_2027.find((c) => c.name === selectedName);
+      if (found) {
+        els.kategoriHintBox.classList.remove('hidden');
+        els.kategoriHintText.textContent = `${found.snp} — ${found.description}`;
+      } else {
+        els.kategoriHintBox.classList.add('hidden');
+        els.kategoriHintText.textContent = '-';
+      }
+    }
+
+    /**
+     * Saran otomatis kategori & satuan berdasarkan Jenis Usulan saat pengguna memilih jenis
+     */
+    function applyJenisUsulanSuggestion() {
+      const jenis = els.jenisUsulan.value;
+      if (!jenis) return;
+
+      const mapByJenis = {
+        'Buku/Perpustakaan': {
+          kategori: 'Pengembangan Perpustakaan & Buku Teks/Nonteks',
+          satuan: 'Eksemplar'
+        },
+        'Pemeliharaan': {
+          kategori: 'Pemeliharaan Sarana & Prasarana Sekolah',
+          satuan: 'Unit'
+        },
+        'Honor': {
+          kategori: 'Pembayaran Honorarium Guru & Tenaga Kependidikan',
+          satuan: 'Orang/Bulan'
+        },
+        'Kegiatan': {
+          kategori: 'Pelaksanaan Kegiatan Pembelajaran & Ekstrakurikuler',
+          satuan: 'Kegiatan'
+        }
+      };
+
+      // Hanya isi otomatis jika kategori masih kosong atau satuan masih default saat tambah baru
+      if (!els.editId.value) {
+        if (mapByJenis[jenis] && !els.kategoriRkas.value) {
+          els.kategoriRkas.value = mapByJenis[jenis].kategori;
+          updateCategoryHint();
+        }
+        if (mapByJenis[jenis]) {
+          els.satuan.value = mapByJenis[jenis].satuan;
+        }
+      }
+    }
+
+    /**
+     * Menghitung dan memperbarui tampilan pratinjau Total Anggaran di form
+     */
+    function updateFormPreviewTotal() {
+      const vol = parseFloat(els.volume.value) || 0;
+      const harga = parseHargaSatuan(els.hargaSatuan.value);
+      const total = vol * harga;
+      els.previewTotalAnggaran.textContent = formatRupiah(total);
+    }
+
+    /**
+     * Memuat data dari localStorage dengan penanganan error
+     */
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw === null) {
+          usulanList = [...SAMPLE_DATA_2027];
+          saveToStorage(false);
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          usulanList = parsed;
+        } else {
+          usulanList = [...SAMPLE_DATA_2027];
+        }
+      } catch (err) {
+        console.error('Gagal memuat data dari localStorage:', err);
+        usulanList = [...SAMPLE_DATA_2027];
+        showToast('Gagal membaca penyimpanan lokal, memuat data contoh.', 'warning');
+      }
+    }
+
+    /**
+     * Menyimpan data ke localStorage dengan penanganan error
+     */
+    function saveToStorage(notifyTime = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(usulanList));
+        if (notifyTime) {
+          const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+          els.storageStatus.textContent = `Tersimpan otomatis (${now})`;
+        }
+      } catch (err) {
+        console.error('Gagal menyimpan ke localStorage:', err);
+        els.storageStatus.textContent = 'Peringatan: Penyimpanan browser penuh/terblokir';
+        showToast('Tidak dapat menyimpan otomatis ke browser.', 'error');
+      }
+    }
+
+    /**
+     * Mendapatkan data yang sudah disaring sesuai filter dan pencarian aktif
+     */
+    function getFilteredUsulan() {
+      const q = (els.searchInput.value || '').trim().toLowerCase();
+      const kat = els.filterKategori.value;
+      const jenis = els.filterJenis.value;
+      const tw = els.filterTriwulan.value;
+      const status = els.filterStatus.value;
+
+      return usulanList.filter((item) => {
+        if (kat && item.kategoriRkas !== kat) return false;
+        if (jenis && item.jenisUsulan !== jenis) return false;
+        if (tw && item.triwulan !== tw) return false;
+        if (status && item.statusUsulan !== status) return false;
+
+        if (q) {
+          const haystack = [
+            item.namaPengaju,
+            item.jabatanUnit,
+            item.jenisUsulan,
+            item.kategoriRkas,
+            item.namaKebutuhan,
+            item.spesifikasi,
+            item.triwulan,
+            item.statusUsulan
+          ]
+            .join(' ')
+            .toLowerCase();
+
+          if (!haystack.includes(q)) return false;
+        }
+
+        return true;
+      });
+    }
+
+    /**
+     * Merender kartu statistik utama, rekap kategori, rekap triwulan, dan tabel
+     */
+    function renderAll() {
+      renderSummaryCards();
+      renderGabunganView();
+      renderRekapKategori();
+      renderRekapTriwulan();
+      renderTable();
+    }
+
+    /**
+     * Merender 4 kartu ringkasan di bagian atas
+     */
+    function renderSummaryCards() {
+      const totalAll = usulanList.reduce((acc, item) => acc + (Number(item.volume) || 0) * (Number(item.hargaSatuan) || 0), 0);
+      const uniquePengaju = new Set(usulanList.map((i) => (i.namaPengaju || '').trim().toLowerCase()).filter(Boolean));
+
+      const approvedItems = usulanList.filter((i) => i.statusUsulan === 'Disetujui');
+      const approvedTotal = approvedItems.reduce((acc, item) => acc + (Number(item.volume) || 0) * (Number(item.hargaSatuan) || 0), 0);
+
+      // Hitung total per kategori untuk menemukan kategori terbesar
+      const catTotals = new Map();
+      RKAS_CATEGORIES_2027.forEach((c) => catTotals.set(c.name, 0));
+      usulanList.forEach((item) => {
+        const current = catTotals.get(item.kategoriRkas) || 0;
+        const subtotal = (Number(item.volume) || 0) * (Number(item.hargaSatuan) || 0);
+        catTotals.set(item.kategoriRkas, current + subtotal);
+    function buildMergeKey(item, includeTriwulan, allowDifferentPrice = false) {
+      const parts = [
+        String(item.kategoriRkas || '').trim().toLowerCase(),
+        String(item.jenisUsulan || '').trim().toLowerCase(),
+        normalizeItemName(item.namaKebutuhan),
+        String(item.satuan || '').trim().toLowerCase()
+      ];
+      if (!allowDifferentPrice) {
+        parts.push(String(Math.round(Number(item.hargaSatuan) || 0)));
+      }
+      if (includeTriwulan) {
+        parts.push(String(item.triwulan || '').trim().toLowerCase());
+      }
+      return parts.join('||');
+    }
+
+    /**
+     * Menggabungkan daftar item usulan berdasarkan aturan penggabungan
+     */
+    function mergeUsulanList(items, includeTriwulan = false, allowDifferentPrice = false) {
+      const groupMap = new Map();
+
+      items.forEach((item) => {
+        const key = buildMergeKey(item, includeTriwulan, allowDifferentPrice);
+        const vol = Number(item.volume) || 0;
+        const harga = Number(item.hargaSatuan) || 0;
+        const subtotal = vol * harga;
+
+        if (!groupMap.has(key)) {
+          groupMap.set(key, {
+            mergeKey: key,
+            kategoriRkas: item.kategoriRkas,
+            jenisUsulan: item.jenisUsulan,
+            namaKebutuhan: item.namaKebutuhan.trim(),
+            satuan: item.satuan,
+            hargaSatuan: harga,
+            totalVolume: vol,
+            totalAnggaran: subtotal,
+            mergedCount: 1,
+            priceMixed: false,
+            sourceIds: [item.id],
+            pengajuList: [item.namaPengaju ? `${item.namaPengaju} (${item.jabatanUnit})` : 'Tanpa Nama'],
+            triwulanList: item.triwulan ? [item.triwulan] : [],
+            statusList: item.statusUsulan ? [item.statusUsulan] : [],
+            spesifikasiList: item.spesifikasi ? [item.spesifikasi] : []
+          });
+        } else {
+          const g = groupMap.get(key);
+          g.totalVolume += vol;
+          g.totalAnggaran += subtotal;
+          g.mergedCount += 1;
+          g.sourceIds.push(item.id);
+
+          if (Math.round(Number(g.hargaSatuan)) !== Math.round(harga)) {
+            g.priceMixed = true;
+            // Bila harga satuan berbeda dan digabung, gunakan harga rata-rata tertimbang sebagai referensi
+            g.hargaSatuan = g.totalVolume > 0 ? Math.round(g.totalAnggaran / g.totalVolume) : harga;
+          }
+
+          const pengajuLabel = item.namaPengaju ? `${item.namaPengaju} (${item.jabatanUnit})` : 'Tanpa Nama';
+          if (!g.pengajuList.includes(pengajuLabel)) {
+            g.pengajuList.push(pengajuLabel);
+          }
+          if (item.triwulan && !g.triwulanList.includes(item.triwulan)) {
+            g.triwulanList.push(item.triwulan);
+          }
+          if (item.statusUsulan && !g.statusList.includes(item.statusUsulan)) {
+            g.statusList.push(item.statusUsulan);
+          }
+          if (item.spesifikasi && !g.spesifikasiList.includes(item.spesifikasi)) {
+            g.spesifikasiList.push(item.spesifikasi);
+          }
+        }
+      });
+
+      return Array.from(groupMap.values());
+    }
+
+    /**
+     * Merender tampilan khusus "Rekap Barang & Kegiatan (Gabungan)"
+     * tanpa kolom nama maupun jabatan/unit pengusul.
+     */
+    function renderGabunganView() {
+      const allMerged = mergeUsulanList(usulanList, false, gabAllowDifferentPrice);
+      els.navBadgeTotalGabungan.textContent = String(allMerged.length);
+
+      const q = (els.gabSearchInput.value || '').trim().toLowerCase();
+      const kat = els.gabFilterKategori.value;
+
+      const filteredMerged = allMerged.filter((g) => {
+        if (kat && g.kategoriRkas !== kat) return false;
+        if (q) {
+          const haystack = [
+            g.namaKebutuhan,
+            g.kategoriRkas,
+            g.jenisUsulan,
+            g.satuan,
+            g.triwulanList.join(' ')
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const totalQty = filteredMerged.reduce((sum, g) => sum + (Number(g.totalVolume) || 0), 0);
+      const totalAnggaran = filteredMerged.reduce((sum, g) => sum + (Number(g.totalAnggaran) || 0), 0);
+
+      els.gabStatUniqueItems.textContent = `${filteredMerged.length} Item`;
+      els.gabStatFromRaw.textContent = `Dikonsolidasi dari ${usulanList.length} baris usulan masuk`;
+      els.gabStatTotalQty.textContent = formatVolume(totalQty);
+      els.gabStatTotalAnggaran.textContent = formatRupiah(totalAnggaran);
+      els.gabTableTotalAnggaran.textContent = formatRupiah(totalAnggaran);
+
+      if (filteredMerged.length === 0) {
+        els.gabunganTableBody.innerHTML = '';
+        els.gabunganTableFoot.classList.add('hidden');
+        els.gabEmptyStateBox.classList.remove('hidden');
+        return;
+      }
+
+      els.gabEmptyStateBox.classList.add('hidden');
+      els.gabunganTableFoot.classList.remove('hidden');
+
+      els.gabunganTableBody.innerHTML = filteredMerged.map((g, idx) => {
+        const isMerged = g.mergedCount > 1;
+        return `
+          <tr class="hover:bg-slate-50/80 transition ${isMerged ? 'bg-emerald-50/20' : ''}">
+            <td class="py-3.5 pl-4 pr-2 sm:pl-6 text-xs font-medium text-slate-500 tabular-nums align-top">
+              ${idx + 1}
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <div class="font-semibold text-slate-900 leading-snug">${escapeHtml(g.namaKebutuhan)}</div>
+              ${g.priceMixed
+                ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Harga satuan bervariasi (rata-rata tertimbang)</span>`
+                : ''
+              }
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <span class="text-xs font-medium text-slate-700 leading-snug">${escapeHtml(g.kategoriRkas)}</span>
+            </td>
+            <td class="py-3.5 px-3 align-top whitespace-nowrap">
+              <span class="inline-block px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">
+                ${escapeHtml(g.jenisUsulan)}
+              </span>
+            </td>
+            <td class="py-3.5 px-3 text-right tabular-nums align-top whitespace-nowrap">
+              <span class="font-bold text-slate-900">${formatVolume(g.totalVolume)}</span>
+            </td>
+            <td class="py-3.5 px-3 align-top whitespace-nowrap text-xs sm:text-sm text-slate-700">
+              ${escapeHtml(g.satuan)}
+            </td>
+            <td class="py-3.5 px-3 text-right tabular-nums align-top whitespace-nowrap text-slate-700">
+              ${formatRupiah(g.hargaSatuan)}
+            </td>
+            <td class="py-3.5 px-3 text-right tabular-nums align-top whitespace-nowrap font-bold text-emerald-700">
+              ${formatRupiah(g.totalAnggaran)}
+            </td>
+            <td class="py-3.5 px-3 align-top text-xs font-medium text-slate-700">
+              ${escapeHtml(g.triwulanList.join(', '))}
+            </td>
+            <td class="py-3.5 pl-3 pr-4 sm:pr-6 text-center align-top whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${isMerged ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600'}">
+                ${g.mergedCount} usulan
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Badge warna untuk status usulan
+     */
+    function getStatusBadge(status) {
+      if (status === 'Disetujui') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Disetujui</span>';
+      }
+      if (status === 'Ditunda') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Ditunda</span>';
+      }
+      return '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Prioritas Tinggi</span>';
+    }
+
+    /**
+     * Merender header tabel sesuai mode ('raw' atau 'merged')
+     */
+    function renderTableHeader() {
+      if (dataViewMode === 'merged') {
+        els.usulanTableHead.innerHTML = `
+          <tr>
+            <th scope="col" class="py-3.5 pl-4 pr-2 sm:pl-6 w-12">No</th>
+            <th scope="col" class="py-3.5 px-3 min-w-[220px]">Kategori RKAS &amp; Jenis</th>
+            <th scope="col" class="py-3.5 px-3 min-w-[240px]">Uraian Item &amp; Rincian Gabungan</th>
+            <th scope="col" class="py-3.5 px-3 min-w-[180px]">Pengaju &amp; Unit Terkait</th>
+            <th scope="col" class="py-3.5 px-3 text-right min-w-[125px]">Vol Gabungan</th>
+            <th scope="col" class="py-3.5 px-3 text-right min-w-[130px]">Harga Satuan</th>
+            <th scope="col" class="py-3.5 px-3 text-right min-w-[145px]">Total Anggaran</th>
+            <th scope="col" class="py-3.5 pl-3 pr-4 sm:pr-6 min-w-[155px]">Triwulan &amp; Status</th>
+          </tr>
+        `;
+      } else {
+        els.usulanTableHead.innerHTML = `
+          <tr>
+            <th scope="col" class="py-3.5 pl-4 pr-2 sm:pl-6 w-12">No</th>
+            <th scope="col" class="py-3.5 px-3 min-w-[160px]">Pengaju &amp; Unit</th>
+            <th scope="col" class="py-3.5 px-3 min-w-[220px]">Kategori RKAS &amp; Jenis</th>
+            <th scope="col" class="py-3.5 px-3 min-w-[240px]">Uraian Kebutuhan &amp; Spesifikasi</th>
+            <th scope="col" class="py-3.5 px-3 text-right min-w-[110px]">Vol × Satuan</th>
+            <th scope="col" class="py-3.5 px-3 text-right min-w-[130px]">Harga Satuan</th>
+            <th scope="col" class="py-3.5 px-3 text-right min-w-[140px]">Total Anggaran</th>
+            <th scope="col" class="py-3.5 px-3 min-w-[145px]">Triwulan &amp; Status</th>
+            <th scope="col" class="py-3.5 pl-3 pr-4 sm:pr-6 text-right min-w-[105px]">Aksi</th>
+          </tr>
+        `;
+      }
+    }
+
+    /**
+     * Merender tabel usulan berdasarkan hasil filter dan mode tampilan ('raw' | 'merged')
+     */
+    function renderTable() {
+      renderTableHeader();
+
+      // Sinkronkan tampilan tombol & banner mode
+      if (dataViewMode === 'merged') {
+        els.btnModeMerged.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-slate-900 shadow-2xs';
+        els.btnModeRaw.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+        els.mergeRuleBanner.classList.remove('hidden');
+      } else {
+        els.btnModeRaw.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-slate-900 shadow-2xs';
+        els.btnModeMerged.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+        els.mergeRuleBanner.classList.add('hidden');
+      }
+
+      const filteredRaw = getFilteredUsulan();
+
+      if (dataViewMode === 'merged') {
+        const mergedRows = mergeUsulanList(filteredRaw, mergeIncludeTriwulan);
+        els.filteredCountBadge.textContent = `Menampilkan ${mergedRows.length} item gabungan (dari ${filteredRaw.length} baris asal / ${usulanList.length} total)`;
+
+        if (mergedRows.length === 0) {
+          els.usulanTableBody.innerHTML = '';
+          els.usulanTableFoot.classList.add('hidden');
+          els.emptyStateBox.classList.remove('hidden');
+          return;
+        }
+
+        els.emptyStateBox.classList.add('hidden');
+        els.usulanTableFoot.classList.remove('hidden');
+
+        let totalFilteredAmount = 0;
+
+        els.usulanTableBody.innerHTML = mergedRows.map((g, index) => {
+          totalFilteredAmount += g.totalAnggaran;
+          const isMerged = g.mergedCount > 1;
+          const specText = g.spesifikasiList.length > 0 ? g.spesifikasiList.join(' • ') : 'Tanpa spesifikasi tambahan';
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition ${isMerged ? 'bg-emerald-50/20' : ''}">
+              <td class="py-3.5 pl-4 pr-2 sm:pl-6 text-xs font-medium text-slate-500 tabular-nums align-top">
+                ${index + 1}
+              </td>
+              <td class="py-3.5 px-3 align-top">
+                <div class="text-xs font-semibold text-slate-800 leading-snug">${escapeHtml(g.kategoriRkas)}</div>
+                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                  <span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700">
+                    ${escapeHtml(g.jenisUsulan)}
+                  </span>
+                  ${isMerged
+                    ? `<span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Digabung dari ${g.mergedCount} baris</span>`
+                    : `<span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-50 text-slate-500 border border-slate-200">1 baris</span>`
+                  }
+                </div>
+              </td>
+              <td class="py-3.5 px-3 align-top">
+                <div class="font-semibold text-slate-900 leading-snug">${escapeHtml(g.namaKebutuhan)}</div>
+                <div class="text-xs text-slate-500 mt-0.5 line-clamp-2" title="${escapeHtml(specText)}">${escapeHtml(specText)}</div>
+              </td>
+              <td class="py-3.5 px-3 align-top">
+                <div class="text-xs text-slate-700 leading-relaxed">${escapeHtml(g.pengajuList.join(', '))}</div>
+              </td>
+              <td class="py-3.5 px-3 text-right tabular-nums align-top whitespace-nowrap">
+                <span class="font-bold text-slate-900">${formatVolume(g.totalVolume)}</span>
+                <span class="text-xs text-slate-500 ml-1">${escapeHtml(g.satuan)}</span>
+              </td>
+              <td class="py-3.5 px-3 text-right tabular-nums align-top whitespace-nowrap text-slate-700">
+                ${formatRupiah(g.hargaSatuan)}
+              </td>
+              <td class="py-3.5 px-3 text-right tabular-nums align-top whitespace-nowrap font-bold text-emerald-700">
+                ${formatRupiah(g.totalAnggaran)}
+              </td>
+              <td class="py-3.5 pl-3 pr-4 sm:pr-6 align-top space-y-1">
+                <div class="text-xs font-medium text-slate-700">${escapeHtml(g.triwulanList.join(', '))}</div>
+                <div class="flex flex-wrap gap-1">${g.statusList.map((st) => getStatusBadge(st)).join('')}</div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        // Perbarui colspan footer untuk tabel 8 kolom
+        els.usulanTableFoot.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-3.5 pl-4 pr-3 sm:pl-6 text-right text-xs uppercase tracking-wider text-slate-600">
+              Total Anggaran Gabungan (Data Ditampilkan):
+            </td>
+            <td id="tableTotalFiltered" class="py-3.5 px-3 text-right text-sm font-bold text-emerald-700 tabular-nums">
+              ${formatRupiah(totalFilteredAmount)}
+            </td>
+            <td class="py-3.5 pl-3 pr-4 sm:pr-6"></td>
+          </tr>
+        `;
+        return;
+      }
+
+      // Mode Mentah ('raw')
+      els.filteredCountBadge.textContent = `Menampilkan ${filteredRaw.length} dari ${usulanList.length} data`;
+
+      if (filteredRaw.length === 0) {
+        els.usulanTableBody.innerHTML = '';
+        els.usulanTableFoot.classList.add('hidden');
+        els.emptyStateBox.classList.remove('hidden');
+        return;
+      }
+
+      els.emptyStateBox.classList.add('hidden');
+      els.usulanTableFoot.classList.remove('hidden');
+
+      let totalFilteredAmount = 0;
+
+      els.usulanTableBody.innerHTML = filteredRaw.map((item, index) => {
+        const vol = Number(item.volume) || 0;
+        const harga = Number(item.hargaSatuan) || 0;
+        const total = vol * harga;
+        totalFilteredAmount += total;
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3.5 pl-4 pr-2 sm:pl-6 text-xs font-medium text-slate-500 tabular-nums align-top">
+              ${index + 1}
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <div class="font-semibold text-slate-900 leading-snug">${escapeHtml(item.namaPengaju)}</div>
+              <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(item.jabatanUnit)}</div>
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <div class="text-xs font-semibold text-slate-800 leading-snug">${escapeHtml(item.kategoriRkas)}</div>
+              <span class="inline-block mt-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700">
+                ${escapeHtml(item.jenisUsulan)}
+              </span>
+            </td>
+            <td class="py-3.5 px-3 align-top">
+              <div class="font-semibold text-slate-900 leading-snug">${escapeHtml(item.namaKebutuhan)}</div>
+              ${item.spesifikasi
+                ? `<div class="text-xs text-slate-500 mt-0.5 line-clamp-2" title="${escapeHtml(item.spesifikasi)}">${escapeHtml(item.spesifikasi)}</div>`
+                : `<div class="text-[11px] italic text-slate-400 mt-0.5">Tanpa spesifikasi tambahan</div>`
+              }
+            </td>
+            <td class="py-3.5 px-3 text-right tabular-nums align-top whitespace-nowrap">
+              <span class="font-semibold text-slate-900">${formatVolume(vol)}</span>
+              <span class="text-xs text-slate-500 ml-1">${escapeHtml(item.satuan)}</span>
+            </td>
+            <td class="py-3.5 px-3 text-right tabular-nums align-top whitespace-nowrap text-slate-700">
+              ${formatRupiah(harga)}
+            </td>
+            <td class="py-3.5 px-3 text-right tabular-nums align-top whitespace-nowrap font-bold text-emerald-700">
+              ${formatRupiah(total)}
+            </td>
+            <td class="py-3.5 px-3 align-top space-y-1">
+              <div class="text-xs font-medium text-slate-700">${escapeHtml(item.triwulan)}</div>
+              <div>${getStatusBadge(item.statusUsulan)}</div>
+            </td>
+            <td class="py-3.5 pl-3 pr-4 sm:pr-6 text-right align-top whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="startEditUsulan('${escapeHtml(item.id)}')"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer"
+                  title="Edit usulan"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onclick="deleteUsulan('${escapeHtml(item.id)}')"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                  title="Hapus usulan"
+                >
+                  Hapus
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      els.usulanTableFoot.innerHTML = `
+        <tr>
+          <td colspan="6" class="py-3.5 pl-4 pr-3 sm:pl-6 text-right text-xs uppercase tracking-wider text-slate-600">
+            Total Anggaran (Data Ditampilkan):
+          </td>
+          <td id="tableTotalFiltered" class="py-3.5 px-3 text-right text-sm font-bold text-emerald-700 tabular-nums">
+            ${formatRupiah(totalFilteredAmount)}
+          </td>
+          <td colspan="2" class="py-3.5 pl-3 pr-4 sm:pr-6"></td>
+        </tr>
+      `;
+    }
+
+    /**
+     * Mereset hanya field item (mempertahankan identitas pengaju jika lockIdentity aktif)
+     */
+    function resetItemFieldsOnly() {
+      const keepNama = els.lockIdentityCheckbox.checked ? els.namaPengaju.value : '';
+      const keepJabatan = els.lockIdentityCheckbox.checked ? els.jabatanUnit.value : '';
+      const keepTriwulan = els.triwulan.value;
+      const keepStatus = els.statusUsulan.value;
+
+      els.form.reset();
+      els.editId.value = '';
+      els.namaPengaju.value = keepNama;
+      els.jabatanUnit.value = keepJabatan;
+      els.triwulan.value = keepTriwulan || 'Triwulan I';
+      els.statusUsulan.value = keepStatus || 'Prioritas Tinggi / Menunggu Verifikasi';
+      els.kategoriHintBox.classList.add('hidden');
+      els.previewTotalAnggaran.textContent = 'Rp0';
+    }
+
+    /**
+     * Mereset form ke kondisi tambah data baru
+     */
+    function resetFormMode(clearIdentityIfUnlocked = true) {
+      const prevNama = els.namaPengaju.value;
+      const prevJabatan = els.jabatanUnit.value;
+
+      els.form.reset();
+      els.editId.value = '';
+      els.formHeading.textContent = 'Form Input Usulan RKAS BOS 2027';
+      els.editBadge.classList.add('hidden');
+      els.btnCancelEdit.classList.add('hidden');
+      els.submitBtnText.textContent = 'Simpan Usulan RKAS';
+      els.kategoriHintBox.classList.add('hidden');
+      els.previewTotalAnggaran.textContent = 'Rp0';
+
+      if (els.lockIdentityCheckbox.checked || !clearIdentityIfUnlocked) {
+        els.namaPengaju.value = prevNama;
+        els.jabatanUnit.value = prevJabatan;
+      }
+      renderActiveApplicantPanel();
+    }
+
+    /**
+     * Memulai mode edit untuk baris usulan tertentu
+     */
+    window.startEditUsulan = function (id) {
+      const target = usulanList.find((item) => item.id === id);
+      if (!target) {
+        showToast('Data usulan tidak ditemukan.', 'error');
+        return;
+      }
+
+      switchTab('form');
+
+      els.editId.value = target.id;
+      els.namaPengaju.value = target.namaPengaju;
+      els.jabatanUnit.value = target.jabatanUnit;
+      els.jenisUsulan.value = target.jenisUsulan;
+      els.kategoriRkas.value = target.kategoriRkas;
+      updateCategoryHint();
+      els.namaKebutuhan.value = target.namaKebutuhan;
+      els.spesifikasi.value = target.spesifikasi || '';
+      els.triwulan.value = target.triwulan;
+      els.volume.value = target.volume;
+      els.satuan.value = target.satuan;
+      els.hargaSatuan.value = formatNumberInput(target.hargaSatuan);
+      els.statusUsulan.value = target.statusUsulan;
+      updateFormPreviewTotal();
+      renderActiveApplicantPanel();
+
+      els.formHeading.textContent = 'Edit Usulan RKAS BOS 2027';
+      els.editBadge.classList.remove('hidden');
+      els.btnCancelEdit.classList.remove('hidden');
+      els.submitBtnText.textContent = 'Perbarui Usulan';
+
+      els.form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      els.namaPengaju.focus();
+      showToast('Mode edit aktif. Silakan perbarui data lalu klik "Perbarui Usulan".', 'info');
+    };
+
+    /**
+     * Menghapus satu baris usulan setelah konfirmasi
+     */
+    function validateAndCollectFormData() {
+      const namaPengaju = els.namaPengaju.value.trim();
+      const jabatanUnit = els.jabatanUnit.value;
+      const jenisUsulan = els.jenisUsulan.value;
+      const kategoriRkas = els.kategoriRkas.value;
+      const namaKebutuhan = els.namaKebutuhan.value.trim();
+      const spesifikasi = els.spesifikasi.value.trim();
+      const triwulan = els.triwulan.value;
+      const volume = parseFloat(els.volume.value);
+      const satuan = els.satuan.value;
+      const hargaSatuan = parseHargaSatuan(els.hargaSatuan.value);
+      const statusUsulan = els.statusUsulan.value;
+
+      if (!namaPengaju) {
+        showToast('Nama pengaju wajib diisi.', 'warning');
+        els.namaPengaju.focus();
+        return null;
+      }
+      if (!jabatanUnit) {
+        showToast('Pilih jabatan atau unit kerja pengaju.', 'warning');
+        els.jabatanUnit.focus();
+        return null;
+      }
+      if (!jenisUsulan) {
+        showToast('Pilih jenis usulan terlebih dahulu.', 'warning');
+        els.jenisUsulan.focus();
+        return null;
+      }
+      if (!kategoriRkas) {
+        showToast('Pilih kategori RKAS BOS 2027.', 'warning');
+        els.kategoriRkas.focus();
+        return null;
+      }
+      if (!namaKebutuhan) {
+        showToast('Nama barang, kegiatan, atau uraian kebutuhan wajib diisi.', 'warning');
+        els.namaKebutuhan.focus();
+        return null;
+      }
+      if (!Number.isFinite(volume) || volume <= 0) {
+        showToast('Volume / jumlah harus lebih besar dari 0.', 'warning');
+        els.volume.focus();
+        return null;
+      }
+      if (!Number.isFinite(hargaSatuan) || hargaSatuan <= 0) {
+        showToast('Harga satuan (Rp) harus lebih besar dari 0.', 'warning');
+        els.hargaSatuan.focus();
+        return null;
+      }
+
+      return {
+        namaPengaju,
+        jabatanUnit,
+        jenisUsulan,
+        kategoriRkas,
+        namaKebutuhan,
+        spesifikasi,
+        triwulan,
+        volume,
+        satuan,
+        hargaSatuan,
+        statusUsulan
+      };
+    }
+
+    /**
+     * Menyimpan data form; jika keepIdentityForNextItem = true, identitas pengaju dipertahankan
+     * dan fokus diarahkan ke kolom uraian item berikutnya.
+     */
+    function saveFormRecord(keepIdentityForNextItem = false) {
+      const payload = validateAndCollectFormData();
+      if (!payload) return false;
+
+      if (els.lockIdentityCheckbox.checked || keepIdentityForNextItem) {
+        els.lockIdentityCheckbox.checked = true;
+        lockIdentity = true;
+        saveActiveProfileToStorage();
+      }
+
+      const existingId = els.editId.value;
+
+      if (existingId) {
+        const idx = usulanList.findIndex((item) => item.id === existingId);
+        if (idx !== -1) {
+          usulanList[idx] = {
+            ...usulanList[idx],
+            ...payload,
+            updatedAt: new Date().toISOString()
+          };
+          saveToStorage();
+          renderAll();
+          resetFormMode(false);
+          showToast('Data usulan RKAS 2027 berhasil diperbarui.', 'success');
+          return true;
+        }
+      }
+
+      const newItem = {
+        id: 'rkas27-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        ...payload,
+        updatedAt: new Date().toISOString()
+      };
+
+      usulanList.unshift(newItem);
+      saveToStorage();
+      renderAll();
+
+      if (keepIdentityForNextItem) {
+        resetItemFieldsOnly();
+        els.namaKebutuhan.focus();
+        showToast(`Tersimpan untuk ${payload.namaPengaju}. Silakan input item berikutnya.`, 'success');
+      } else {
+        resetFormMode(true);
+        showToast('Usulan baru berhasil ditambahkan ke daftar RKAS BOS 2027.', 'success');
+      }
+
+      return true;
+    }
+
+    /**
+     * Menangani submit form biasa
+     */
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      saveFormRecord(false);
+    }
+
+    /**
+     * Menyimpan input cepat multi-baris untuk pengaju aktif
+     */
+    function handleSaveQuickBatch() {
+      const namaPengaju = els.namaPengaju.value.trim();
+      const jabatanUnit = els.jabatanUnit.value;
+      const jenisUsulan = els.quickJenis.value;
+      const kategoriRkas = els.quickKategori.value;
+      const triwulan = els.quickTriwulan.value;
+      const rawLines = (els.quickBatchInput.value || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      if (!namaPengaju) {
+        showToast('Isi dahulu Nama Pengaju pada profil identitas di form utama.', 'warning');
+        els.namaPengaju.focus();
+        return;
+      }
+      if (!jabatanUnit) {
+        showToast('Pilih Jabatan / Unit Kerja pengaju pada profil identitas di form utama.', 'warning');
+        els.jabatanUnit.focus();
+        return;
+      }
+      if (!kategoriRkas) {
+        showToast('Pilih Kategori RKAS BOS 2027 bawaan untuk input cepat.', 'warning');
+        els.quickKategori.focus();
+        return;
+      }
+      if (rawLines.length === 0) {
+        showToast('Masukkan minimal 1 baris item pada kolom input cepat.', 'warning');
+        els.quickBatchInput.focus();
+        return;
+      }
+
+      const validItems = [];
+      const invalidLines = [];
+
+      rawLines.forEach((line, idx) => {
+        // Format: Nama Item | Volume | Satuan | Harga Satuan | Spesifikasi (opsional)
+        const cols = line.split('|').map((c) => c.trim());
+        const namaKebutuhan = cols[0] || '';
+        const vol = parseFloat((cols[1] || '').replace(',', '.'));
+        const satuan = cols[2] || 'Unit';
+        const harga = parseHargaSatuan(cols[3] || '0');
+        const spesifikasi = cols[4] || '';
+
+        if (!namaKebutuhan || !Number.isFinite(vol) || vol <= 0 || !Number.isFinite(harga) || harga <= 0) {
+          invalidLines.push(idx + 1);
+          return;
+        }
+
+        validItems.push({
+          id: 'rkas27-q-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 6),
+          namaPengaju,
+          jabatanUnit,
+          jenisUsulan,
+          kategoriRkas,
+          namaKebutuhan,
+          spesifikasi,
+          triwulan,
+          volume: vol,
+          satuan,
+          hargaSatuan: harga,
+          statusUsulan: 'Prioritas Tinggi / Menunggu Verifikasi',
+          updatedAt: new Date().toISOString()
+        });
+      });
+
+      if (validItems.length === 0) {
+        showToast('Format baris belum sesuai. Gunakan pemisah tanda pipa (|): Nama | Vol | Satuan | Harga | Spesifikasi.', 'error');
+        return;
+      }
+
+      usulanList = [...validItems, ...usulanList];
+      saveActiveProfileToStorage();
+      saveToStorage();
+      renderAll();
+      els.quickBatchInput.value = '';
+
+      if (invalidLines.length > 0) {
+        showToast(`${validItems.length} item tersimpan. Baris ke-${invalidLines.join(', ')} dilewati karena format kurang lengkap.`, 'warning');
+      } else {
+        showToast(`${validItems.length} item berhasil disimpan atas nama ${namaPengaju}.`, 'success');
+      }
+    }
+
+    /**
+     * Helper membuat sheet Excel yang rapi dengan lebar kolom & format angka
+     */
+    function createFormattedSheet(wb, rows, colWidths, sheetName) {
+      const ws = XLSX.utils.json_to_sheet(rows, { origin: 'A4' });
+
+      XLSX.utils.sheet_add_aoa(ws, [
+        ['REKAPITULASI RKAS BOS TAHUN ANGGARAN 2027'],
+        [`Sheet: ${sheetName} | Tanggal Cetak: ${new Date().toLocaleDateString('id-ID')}`],
+        ['']
+      ], { origin: 'A1' });
+
+      ws['!cols'] = colWidths.map((wch) => ({ wch }));
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    }
+
+    /**
+     * Membangun baris data sheet Usulan Mentah
+     */
+    function buildRawRows(sourceList) {
+      const rows = sourceList.map((item, idx) => {
+        const vol = Number(item.volume) || 0;
+        const harga = Number(item.hargaSatuan) || 0;
+        const total = vol * harga;
+        return {
+          'No': idx + 1,
+          'Tahun Anggaran': 2027,
+          'Nama Pengaju': item.namaPengaju,
+          'Jabatan / Unit Kerja': item.jabatanUnit,
+          'Jenis Usulan': item.jenisUsulan,
+    function buildMergedRows(sourceList, includeTriwulan, allowDifferentPrice = false) {
+      const merged = mergeUsulanList(sourceList, includeTriwulan, allowDifferentPrice);
+      const rows = merged.map((g, idx) => ({
+        'No': idx + 1,
+        'Tahun Anggaran': 2027,
+        'Nama Barang / Kegiatan': g.namaKebutuhan,
+        'Kategori RKAS BOS 2027': g.kategoriRkas,
+        'Jenis': g.jenisUsulan,
+        'Jumlah': g.totalVolume,
+        'Satuan': g.satuan,
+        'Harga Satuan (Rp)': g.hargaSatuan,
+        'Total Harga (Rp)': g.totalAnggaran,
+        'Rencana Triwulan': g.triwulanList.join(', '),
+        'Jumlah Usulan Masuk': g.mergedCount
+      }));
+
+      const grandTotal = merged.reduce((sum, g) => sum + g.totalAnggaran, 0);
+      const totalJumlah = merged.reduce((sum, g) => sum + g.totalVolume, 0);
+      const totalUsulanMasuk = merged.reduce((sum, g) => sum + g.mergedCount, 0);
+
+      rows.push({
+        'No': '',
+        'Tahun Anggaran': 2027,
+        'Nama Barang / Kegiatan': 'TOTAL KESELURUHAN GABUNGAN',
+        'Kategori RKAS BOS 2027': '',
+        'Jenis': '',
+        'Jumlah': totalJumlah,
+        'Satuan': '',
+        'Harga Satuan (Rp)': '',
+        'Total Harga (Rp)': grandTotal,
+        'Rencana Triwulan': '',
+        'Jumlah Usulan Masuk': totalUsulanMasuk
+      });
+
+      return rows;
+    }
+
+    /**
+     * Membangun baris data sheet Usulan Digabung
+     */
+    function buildMergedRows(sourceList, includeTriwulan) {
+      const merged = mergeUsulanList(sourceList, includeTriwulan);
+      const rows = merged.map((g, idx) => ({
+        'No': idx + 1,
+        'Tahun Anggaran': 2027,
+        'Kategori RKAS BOS 2027': g.kategoriRkas,
+        'Jenis Usulan': g.jenisUsulan,
+        'Nama Barang / Kegiatan / Uraian Kebutuhan': g.namaKebutuhan,
+        'Spesifikasi / Keterangan': g.spesifikasiList.length > 0 ? g.spesifikasiList.join(' | ') : '-',
+        'Jumlah Baris Digabung': g.mergedCount,
+        'Pengaju & Unit Terkait': g.pengajuList.join('; '),
+        'Volume Gabungan': g.totalVolume,
+        'Satuan': g.satuan,
+        'Harga Satuan (Rp)': g.hargaSatuan,
+        'Total Anggaran (Rp)': g.totalAnggaran,
+        'Rencana Triwulan': g.triwulanList.join(', '),
+        'Status Usulan': g.statusList.join(', ')
+      }));
+
+      const grandTotal = merged.reduce((sum, g) => sum + g.totalAnggaran, 0);
+      const totalBarisAsal = merged.reduce((sum, g) => sum + g.mergedCount, 0);
+
+      rows.push({
+        'No': '',
+        'Tahun Anggaran': 2027,
+        'Kategori RKAS BOS 2027': '',
+        'Jenis Usulan': '',
+        'Nama Barang / Kegiatan / Uraian Kebutuhan': '',
+        'Spesifikasi / Keterangan': '',
+        'Jumlah Baris Digabung': totalBarisAsal,
+        'Pengaju & Unit Terkait': '',
+        'Volume Gabungan': '',
+        'Satuan': '',
+        'Harga Satuan (Rp)': 'TOTAL KESELURUHAN',
+        'Total Anggaran (Rp)': grandTotal,
+        'Rencana Triwulan': '',
+        'Status Usulan': ''
+      });
+
+      return rows;
+    }
+
+    /**
+     * Membangun baris Rekap Kategori & Rekap Triwulan
+     */
+    function buildRekapCategoryRows(sourceList) {
+      const totalAll = sourceList.reduce(
+        (sum, item) => sum + (Number(item.volume) || 0) * (Number(item.hargaSatuan) || 0),
+        0
+      );
+
+      const rows = RKAS_CATEGORIES_2027.map((cat, idx) => {
+        const matching = sourceList.filter((u) => u.kategoriRkas === cat.name);
+        const subtotal = matching.reduce(
+          (sum, item) => sum + (Number(item.volume) || 0) * (Number(item.hargaSatuan) || 0),
+          0
+        );
+        const pct = totalAll > 0 ? Number(((subtotal / totalAll) * 100).toFixed(2)) : 0;
+
+        return {
+          'No': idx + 1,
+          'Kode': cat.id,
+          'Kategori RKAS BOS 2027': cat.name,
+          'Acuan 8 SNP': cat.snp,
+          'Jumlah Item Usulan': matching.length,
+          'Total Anggaran (Rp)': subtotal,
+          'Persentase (%)': pct
+        };
+      });
+
+      rows.push({
+        'No': '',
+        'Kode': '',
+        'Kategori RKAS BOS 2027': 'TOTAL REKAP KATEGORI',
+        'Acuan 8 SNP': '',
+        'Jumlah Item Usulan': sourceList.length,
+        'Total Anggaran (Rp)': totalAll,
+        'Persentase (%)': totalAll > 0 ? 100 : 0
+      });
+
+      return rows;
+    }
+
+    function buildRekapTriwulanRows(sourceList) {
+      const totalAll = sourceList.reduce(
+        (sum, item) => sum + (Number(item.volume) || 0) * (Number(item.hargaSatuan) || 0),
+        0
+      );
+      const quarterList = [
+        { name: 'Triwulan I', period: 'Januari – Maret' },
+        { name: 'Triwulan II', period: 'April – Juni' },
+        { name: 'Triwulan III', period: 'Juli – September' },
+        { name: 'Triwulan IV', period: 'Oktober – Desember' }
+      ];
+
+      const rows = quarterList.map((q, idx) => {
+        const matching = sourceList.filter((u) => u.triwulan === q.name);
+        const subtotal = matching.reduce(
+          (sum, item) => sum + (Number(item.volume) || 0) * (Number(item.hargaSatuan) || 0),
+          0
+        );
+        const pct = totalAll > 0 ? Number(((subtotal / totalAll) * 100).toFixed(2)) : 0;
+
+        return {
+          'No': idx + 1,
+          'Rencana Triwulan': q.name,
+          'Periode Bulan': q.period,
+          'Jumlah Item Usulan': matching.length,
+          'Total Anggaran (Rp)': subtotal,
+          'Persentase (%)': pct
+        };
+      });
+
+      rows.push({
+        'No': '',
+        'Rencana Triwulan': 'TOTAL TAHUN ANGGARAN 2027',
+        'Periode Bulan': 'Januari – Desember',
+        'Jumlah Item Usulan': sourceList.length,
+        'Total Anggaran (Rp)': totalAll,
+        'Persentase (%)': totalAll > 0 ? 100 : 0
+      });
+
+      return rows;
+    }
+
+    /**
+     * Mengekspor data ke Excel (.xlsx) dengan pilihan paket workbook:
+     * - 'merged_first': Sheet utama Data Digabung + Usulan Mentah + Rekap Kategori + Rekap Triwulan
+     * - 'raw_first': Sheet utama Usulan Mentah + Data Digabung + Rekap Kategori + Rekap Triwulan
+     */
+    function exportToExcel(paket = 'merged_first', filteredOnly = false) {
+      try {
+        if (typeof XLSX === 'undefined') {
+          showToast('Pustaka Excel (SheetJS) belum termuat. Periksa koneksi internet Anda.', 'error');
+          return;
+        }
+
+        const sourceData = filteredOnly ? getFilteredUsulan() : usulanList;
+        if (sourceData.length === 0) {
+          showToast('Tidak ada data usulan untuk diekspor ke Excel.', 'warning');
+          return;
+        }
+
+        const wb = XLSX.utils.book_new();
+
+        const rawCols = [6, 14, 24, 24, 18, 46, 40, 34, 12, 14, 20, 22, 16, 28];
+        const mergedCols = [6, 14, 42, 46, 18, 14, 14, 20, 22, 22, 22];
+        const catCols = [6, 10, 46, 36, 18, 22, 16];
+        const twCols = [6, 20, 22, 18, 22, 16];
+
+        if (paket === 'merged_first') {
+          createFormattedSheet(
+            wb,
+            buildMergedRows(sourceData, mergeIncludeTriwulan, gabAllowDifferentPrice),
+            mergedCols,
+            'Rekap Gabungan RKAS'
+          );
+          createFormattedSheet(wb, buildRekapCategoryRows(sourceData), catCols, 'Rekap Kategori');
+          createFormattedSheet(wb, buildRekapTriwulanRows(sourceData), twCols, 'Rekap Triwulan');
+          createFormattedSheet(wb, buildRawRows(sourceData), rawCols, 'Data Mentah Usulan');
+        } else {
+          createFormattedSheet(wb, buildRawRows(sourceData), rawCols, 'Data Mentah Usulan');
+          createFormattedSheet(
+            wb,
+            buildMergedRows(sourceData, mergeIncludeTriwulan, gabAllowDifferentPrice),
+            mergedCols,
+            'Rekap Gabungan RKAS'
+          );
+          createFormattedSheet(wb, buildRekapCategoryRows(sourceData), catCols, 'Rekap Kategori');
+          createFormattedSheet(wb, buildRekapTriwulanRows(sourceData), twCols, 'Rekap Triwulan');
+        }
+
+        const dateStamp = new Date().toISOString().slice(0, 10);
+        const suffix = filteredOnly ? (dataViewMode === 'merged' ? 'Gabungan' : 'Filter') : 'Gabungan_RKAS';
+        const fileName = `RKAS_BOS_2027_${suffix}_${dateStamp}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+
+        showToast(`Berhasil mengekspor ${fileName} (4 sheet rapi).`, 'success');
+      } catch (err) {
+        console.error('Kesalahan saat ekspor Excel:', err);
+        showToast('Terjadi kesalahan saat membuat file Excel.', 'error');
+      }
+    }
+
+    /**
+     * Inisialisasi event listener dan render awal
+     */
+    function initApp() {
+      populateCategories();
+      loadFromStorage();
+      loadActiveProfileFromStorage();
+      renderAll();
+
+      // Navigasi tab utama
+      els.navTabForm.addEventListener('click', () => switchTab('form'));
+      els.navTabGabungan.addEventListener('click', () => switchTab('gabungan'));
+      els.navTabData.addEventListener('click', () => switchTab('data'));
+      els.navTabRekap.addEventListener('click', () => switchTab('rekap'));
+
+      // Kontrol tampilan khusus Rekap Gabungan
+      els.gabMergeDiffPriceCheckbox.addEventListener('change', (e) => {
+        gabAllowDifferentPrice = e.target.checked;
+        renderGabunganView();
+      });
+      els.gabSearchInput.addEventListener('input', renderGabunganView);
+      els.gabFilterKategori.addEventListener('change', renderGabunganView);
+      els.btnGabResetFilter.addEventListener('click', () => {
+        els.gabSearchInput.value = '';
+        els.gabFilterKategori.value = '';
+        renderGabunganView();
+        showToast('Filter rekap gabungan telah direset.', 'info');
+      });
+      els.btnExportGabunganTabExcel.addEventListener('click', () => exportToExcel('merged_first', false));
+      els.hargaSatuan.addEventListener('input', (e) => {
+        e.target.value = formatNumberInput(e.target.value);
+        updateFormPreviewTotal();
+      });
+
+      // Interaksi input cepat multi-baris
+      els.btnFillQuickExample.addEventListener('click', () => {
+        els.quickBatchInput.value = [
+          'Spidol Whiteboard | 24 | Paket | 35000 | Tinta hitam & biru',
+          'Kertas Folio Bergaris | 10 | Rim | 52000 | 70 gsm standar administrasi kelas'
+        ].join('\n');
+        showToast('Contoh multi-baris diisikan.', 'info');
+      });
+      els.btnSaveQuickBatch.addEventListener('click', handleSaveQuickBatch);
+
+      // Interaksi mode tampilan data ('raw' | 'merged') & opsi triwulan
+      els.btnModeRaw.addEventListener('click', () => {
+        dataViewMode = 'raw';
+        renderTable();
+      });
+      els.btnModeMerged.addEventListener('click', () => {
+        dataViewMode = 'merged';
+        renderTable();
+      });
+      els.mergeIncludeTriwulanCheckbox.addEventListener('change', (e) => {
+        mergeIncludeTriwulan = e.target.checked;
+        if (dataViewMode === 'merged') renderTable();
+      });
+
+      // Interaksi filter & pencarian
+      [els.searchInput, els.filterKategori, els.filterJenis, els.filterTriwulan, els.filterStatus].forEach((inputEl) => {
+        inputEl.addEventListener('input', renderTable);
+        inputEl.addEventListener('change', renderTable);
+      });
+
+      els.btnResetFilters.addEventListener('click', () => {
+        els.searchInput.value = '';
+        els.filterKategori.value = '';
+        els.filterJenis.value = '';
+        els.filterTriwulan.value = '';
+        els.filterStatus.value = '';
+        renderTable();
+        showToast('Filter pencarian telah direset.', 'info');
+      });
+
+      // Tombol-tombol ekspor Excel
+      els.btnExportExcel.addEventListener('click', () => exportToExcel('merged_first', false));
+      els.btnExportCurrentViewExcel.addEventListener('click', () => {
+        const paket = dataViewMode === 'merged' ? 'merged_first' : 'raw_first';
+        exportToExcel(paket, true);
+      });
+      els.btnExportWorkbookMerged.addEventListener('click', () => exportToExcel('merged_first', false));
+      els.btnExportWorkbookRaw.addEventListener('click', () => exportToExcel('raw_first', false));
+
+      // Reset contoh data awal
+      els.btnResetSample.addEventListener('click', async () => {
+        const confirmed = await openConfirmModal({
+          title: 'Reset Data Contoh RKAS 2027',
+          message: 'Data usulan saat ini akan diganti dengan data contoh awal untuk simulasi. Lanjutkan?',
+          okText: 'Ya, Muat Contoh',
+          danger: false
+        });
+        if (!confirmed) return;
+
+        usulanList = SAMPLE_DATA_2027.map((item, i) => ({
+          ...item,
+          id: 'seed-' + Date.now() + '-' + i
+        }));
+        resetFormMode();
+        saveToStorage();
+        renderAll();
+        showToast('Data contoh awal berhasil dimuat.', 'success');
+      });
+
+      // Hapus semua data
+      els.btnClearAll.addEventListener('click', async () => {
+        if (usulanList.length === 0) {
+          showToast('Daftar usulan memang sudah kosong.', 'info');
+          return;
+        }
+
+        const confirmed = await openConfirmModal({
+          title: 'Hapus Semua Data Usulan',
+          message: `Seluruh ${usulanList.length} usulan RKAS BOS 2027 di browser ini akan dihapus permanen. Pastikan Anda sudah mengekspor ke Excel jika diperlukan.`,
+          okText: 'Ya, Hapus Semua',
+          danger: true
+        });
+        if (!confirmed) return;
+
+        usulanList = [];
+        resetFormMode();
+        saveToStorage();
+        renderAll();
+        showToast('Seluruh data usulan telah dihapus.', 'success');
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
