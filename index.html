@@ -17,7 +17,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}
 .app{display:flex;min-height:100vh}.sidebar{width:270px;padding:20px;position:fixed;inset:0 auto 0 0;z-index:20;overflow:auto;
 background:rgba(11,31,58,.94);color:#fff;backdrop-filter:blur(20px);box-shadow:12px 0 40px rgba(15,23,42,.16)}
 .brand{display:flex;gap:12px;align-items:center;padding:8px 8px 22px}.logo{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;
-background:linear-gradient(135deg,#4ea1ff,#9bd2ff);color:#08203c;font-weight:900;box-shadow:0 10px 30px #0003}.brand strong{display:block;font-size:15px}.brand small{opacity:.7}
+background:linear-gradient(135deg,#4ea1ff,#9bd2ff);color:#08203c;font-weight:900;box-shadow:0 10px 30px #0003}.brand strong{display:block;font-size:15px}.brand small{opacity:.7}.brand-logo-img{width:44px;height:44px;border-radius:14px;object-fit:contain;background:#fff;padding:4px;box-shadow:0 10px 30px #0003}.school-logo-preview{width:84px;height:84px;border-radius:16px;border:1px dashed #94a3b8;background:#fff;object-fit:contain;padding:6px;display:block}
 .nav{display:grid;gap:6px}.nav button{border:0;background:transparent;color:#dbeafe;text-align:left;padding:12px 13px;border-radius:12px;display:flex;gap:10px;align-items:center}
 .nav button:hover,.nav button.active{background:rgba(255,255,255,.13);color:#fff}.nav .ico{width:23px;text-align:center}.side-foot{margin-top:22px;padding:12px;border-top:1px solid #ffffff20;font-size:11px;color:#cbd5e1}
 .main{margin-left:270px;width:calc(100% - 270px);padding:22px;min-width:0}.topbar{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:18px}
@@ -50,7 +50,7 @@ background:linear-gradient(135deg,#4ea1ff,#9bd2ff);color:#08203c;font-weight:900
 <body>
 <div class="app">
 <aside class="sidebar" id="sidebar">
-  <div class="brand"><div class="logo">SP</div><div><strong>SIPRAKAS 2027</strong><small>SMP Negeri 2 Sanggau</small></div></div>
+  <div class="brand"><div id="brandLogo" class="logo">SP</div><div><strong id="brandAppName">SIPRAKAS 2027</strong><small id="brandSchool">SMP Negeri 2 Sanggau</small></div></div>
   <nav class="nav" id="nav">
     <button data-page="dashboard"><span class="ico">⌂</span>Dashboard</button>
     <button data-page="quick"><span class="ico">＋</span>Input Cepat Pengajuan</button>
@@ -146,7 +146,8 @@ background:linear-gradient(135deg,#4ea1ff,#9bd2ff);color:#08203c;font-weight:900
 <section class="page" id="page-settings">
 <div class="glass panel"><div class="section-head"><h2>Pengaturan</h2></div>
 <div class="form-grid">
-<div class="field span2"><label>Nama Sekolah</label><input id="setSchool"></div><div class="field"><label>Tahun Anggaran</label><input id="setYear" type="number"></div>
+<div class="field span2"><label>Nama Sekolah</label><input id="setSchool" placeholder="Nama sekolah"></div><div class="field"><label>Tahun Pendataan / Anggaran</label><input id="setYear" type="number" min="2000" max="2100"></div>
+<div class="field span2"><label>Logo Sekolah</label><input id="setLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><div style="margin-top:8px;display:flex;gap:10px;align-items:center"><img id="logoPreview" class="school-logo-preview" alt="Pratinjau logo"><button type="button" class="btn small" id="clearLogo">Hapus Logo</button></div></div>
 <div class="field span2"><label>Daftar Guru (satu per baris)</label><textarea id="setTeachers" rows="8"></textarea></div>
 <div class="field"><label>Daftar Satuan (satu per baris)</label><textarea id="setUnits" rows="8"></textarea></div>
 <div class="field"><label>Komponen BOS / Referensi (satu per baris)</label><textarea id="setBos" rows="8"></textarea></div>
@@ -168,7 +169,7 @@ background:linear-gradient(135deg,#4ea1ff,#9bd2ff);color:#08203c;font-weight:900
 const DB="siprakas2027_db", STORE="submissions", META="meta";
 const TYPES=["Belum Ditentukan","Barang","Jasa","Kegiatan","Pemeliharaan","Buku/Perpustakaan","Honor","Lainnya"];
 const STATUSES=["Menunggu","Perlu Revisi","Disetujui untuk dibahas","Ditolak"];
-const DEFAULT={school:"SMP Negeri 2 Sanggau",year:2027,teachers:["Bu Ani","Bu Siska","Pak Budi"],units:["Buah","Rim","Botol","Paket","Set","Meter","Liter","Lembar","Unit"],bos:[]};
+const DEFAULT={school:"SMP Negeri 2 Sanggau",year:2027,logoData:"",teachers:["Bu Ani","Bu Siska","Pak Budi"],units:["Buah","Rim","Botol","Paket","Set","Meter","Liter","Lembar","Unit"],bos:[]};
 let db, rows=[], settings={...DEFAULT}, editId=null;
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -188,8 +189,60 @@ function del(id){return new Promise((res,rej)=>{let q=tx(STORE,"readwrite").dele
 function clearStore(){return new Promise((res,rej)=>{let q=tx(STORE,"readwrite").clear();q.onsuccess=()=>res();q.onerror=()=>rej(q.error)})}
 function getMeta(key){return new Promise((res,rej)=>{let q=tx(META).get(key);q.onsuccess=()=>res(q.result?.value);q.onerror=()=>rej(q.error)})}
 function setMeta(key,value){return new Promise((res,rej)=>{let q=tx(META,"readwrite").put({key,value});q.onsuccess=()=>res();q.onerror=()=>rej(q.error)})}
-async function saveSettings(){settings.school=$("#setSchool").value.trim()||DEFAULT.school;settings.year=Number($("#setYear").value)||2027;settings.teachers=$("#setTeachers").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);settings.units=$("#setUnits").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);settings.bos=$("#setBos").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);await setMeta("settings",settings);refreshLists();toast("Pengaturan tersimpan")}
-function refreshLists(){let dl=$("#teacherList");dl.innerHTML=[...new Set([...settings.teachers,...rows.map(r=>r.teacher).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join("");let items=new Map();rows.forEach(r=>{let key=(r.name||"").trim().toLowerCase();if(!key)return;let old=items.get(key)||r;items.set(key,{name:r.name,spec:r.spec,unit:r.unit,price:r.price,type:r.type});});let il=$("#itemList");il.innerHTML=[...items.values()].map(x=>`<option value="${esc(x.name)}">${esc(x.spec||"")}${x.unit?" • "+esc(x.unit):""}${x.price!==""&&x.price!=null?" • "+rupiah(x.price):""}</option>`).join("");["allType","teacherType"].forEach(id=>{$("#"+id).innerHTML='<option value="">Semua jenis</option>'+TYPES.filter(x=>x!=="Belum Ditentukan").map(x=>`<option>${esc(x)}</option>`).join("")})}
+async function saveSettings(){
+  settings.school=$("#setSchool").value.trim()||DEFAULT.school;
+  settings.year=Number($("#setYear").value)||2027;
+  settings.teachers=$("#setTeachers").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  settings.units=$("#setUnits").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  settings.bos=$("#setBos").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  await setMeta("settings",settings);
+  applyIdentity();
+  refreshLists();
+  toast("Pengaturan tersimpan");
+}
+
+function refreshLists(){
+  let dl=$("#teacherList");
+  dl.innerHTML=[...new Set([...settings.teachers,...rows.map(r=>r.teacher).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join("");
+  let items=new Map();
+  rows.forEach(r=>{
+    let key=(r.name||"").trim().toLowerCase();
+    if(!key)return;
+    // Gunakan data terakhir yang tersimpan sebagai referensi.
+    items.set(key,{name:r.name,spec:r.spec||"",unit:r.unit||"",price:r.price,type:r.type||"Belum Ditentukan",updatedAt:r.updatedAt||r.createdAt||""});
+  });
+  let il=$("#itemList");
+  il.innerHTML=[...items.values()].sort((a,b)=>a.name.localeCompare(b.name,"id")).map(x=>`<option value="${esc(x.name)}" label="${esc([x.spec,x.unit,x.price!==""&&x.price!=null?rupiah(x.price):"",x.type].filter(Boolean).join(" • "))}">${esc([x.spec,x.unit,x.price!==""&&x.price!=null?rupiah(x.price):"",x.type].filter(Boolean).join(" • "))}</option>`).join("");
+  ["allType","teacherType"].forEach(id=>{$("#"+id).innerHTML='<option value="">Semua jenis</option>'+TYPES.filter(x=>x!=="Belum Ditentukan").map(x=>`<option>${esc(x)}</option>`).join("")})
+}
+function findItemSuggestion(name){
+  let q=(name||"").trim().toLowerCase();
+  if(!q)return null;
+  let exact=rows.filter(r=>(r.name||"").trim().toLowerCase()===q);
+  if(exact.length)return exact.sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")))[0];
+  let partial=rows.filter(r=>(r.name||"").trim().toLowerCase().includes(q));
+  return partial.length?partial.sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")))[0]:null;
+}
+function applyItemSuggestion(d){
+  let r=findItemSuggestion(d.querySelector(".qn").value);
+  if(!r)return false;
+  d.querySelector(".qs").value=r.spec||"";
+  d.querySelector(".qu").value=r.unit||"";
+  d.querySelector(".qp").value=(r.price===""||r.price==null)?"":r.price;
+  let type=d.querySelector(".qt");
+  type.value=r.type||"Belum Ditentukan";
+  // Volume/Jumlah sengaja tidak disentuh agar selalu diisi manual.
+  return true;
+}
+function bindItemAutocomplete(d){
+  let input=d.querySelector(".qn");
+  let lastValue="";
+  const apply=()=>{let v=input.value.trim();if(!v||v===lastValue)return;let r=findItemSuggestion(v);if(r){applyItemSuggestion(d);lastValue=v;}};
+  input.addEventListener("change",apply);
+  input.addEventListener("blur",()=>setTimeout(apply,120));
+  input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();apply();}});
+}
+
 function typeOptions(v=""){return TYPES.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("")}
 function unitOptions(v=""){return '<option value="">—</option>'+settings.units.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("")}
 function newRow(){return {id:uid(),teacher:"",type:"Belum Ditentukan",name:"",spec:"",volume:"",unit:"",price:"",bos:"",activity:"",reason:"",note:"",status:"Menunggu",verifierNote:"",createdAt:new Date().toISOString()}}
@@ -201,7 +254,7 @@ function quickRow(r=newRow()){let d=document.createElement("div");d.className="q
 <div><label>Harga Satuan</label><input class="qp" type="number" min="0" step="1" value="${esc(r.price)}" placeholder="Kosongkan jika belum tahu"></div>
 <div><label>Spesifikasi</label><input class="qs" value="${esc(r.spec)}"></div>
 <div><label>Catatan</label><input class="qnote" value="${esc(r.note)}"></div>
-<button class="btn small danger remove" title="Hapus">✕</button>`;$("#quickRows").appendChild(d)}
+<button class="btn small danger remove" title="Hapus">✕</button>`;$("#quickRows").appendChild(d);bindItemAutocomplete(d)}
 function findItemSuggestion(name){let q=name.trim().toLowerCase();if(!q)return null;return rows.find(r=>(r.name||"").trim().toLowerCase()===q)||null}
 function applyItemSuggestion(d){let r=findItemSuggestion(d.querySelector(".qn").value);if(!r)return false;d.querySelector(".qs").value=r.spec||"";d.querySelector(".qu").value=r.unit||"";d.querySelector(".qp").value=r.price===""||r.price==null?"":r.price;let type=d.querySelector(".qt");type.value=r.type||"Belum Ditentukan";return true}
 function bindItemAutocomplete(d){let input=d.querySelector(".qn");const applyIfExact=()=>{if(findItemSuggestion(input.value))applyItemSuggestion(d)};input.addEventListener("input",applyIfExact);input.addEventListener("change",()=>applyItemSuggestion(d));input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();applyItemSuggestion(d)}});input.addEventListener("blur",()=>setTimeout(()=>applyIfExact(),120))}
@@ -239,6 +292,13 @@ function openEdit(r){editId=r.id;$("#modalTitle").textContent="Edit Pengajuan";$
 <div class="field"><label>Status Verifikasi</label><select id="eStatus">${STATUSES.map(x=>`<option ${x===r.status?"selected":""}>${esc(x)}</option>`).join("")}</select></div>
 <div class="field span2"><label>Catatan Verifikator</label><textarea id="eVerifier" rows="3">${esc(r.verifierNote)}</textarea></div>
 </div>`;$("#editModal").classList.add("show")}
+function bindEditItemAutocomplete(){
+  let input=$("#eName");
+  if(!input)return;
+  let apply=()=>{let r=findItemSuggestion(input.value);if(!r)return;$("#eSpec").value=r.spec||"";$("#eUnit").value=r.unit||"";$("#ePrice").value=(r.price===""||r.price==null)?"":r.price;$("#eType").value=r.type||"Belum Ditentukan";};
+  input.onchange=apply;input.onblur=()=>setTimeout(apply,120);input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();apply();}};
+}
+
 async function saveEdit(){let r=rows.find(x=>x.id===editId);if(!r)return;let name=$("#eName").value.trim(),teacher=$("#eTeacher").value.trim();if(!name||!teacher)return toast("Nama guru dan barang/jasa wajib diisi");Object.assign(r,{teacher,name,type:$("#eType").value,spec:$("#eSpec").value.trim(),volume:$("#eVolume").value===""?"":Number($("#eVolume").value),unit:$("#eUnit").value,price:$("#ePrice").value===""?"":Number($("#ePrice").value),bos:$("#eBos").value,activity:$("#eActivity").value.trim(),reason:$("#eReason").value.trim(),note:$("#eNote").value.trim(),status:$("#eStatus").value,verifierNote:$("#eVerifier").value.trim(),updatedAt:new Date().toISOString()});await put(r);rows=await getAll();refreshLists();$("#editModal").classList.remove("show");renderAllViews();toast("Perubahan tersimpan")}
 window.editItem=id=>openEdit(rows.find(r=>r.id===id));window.deleteItem=async id=>{if(confirm("Hapus pengajuan ini?")){await del(id);rows=await getAll();renderAllViews();toast("Data dihapus")}};
 function xmlEscape(s){return esc(s).replace(/&quot;/g,'"').replace(/&#39;/g,"'")} // escaped for XML below via text
@@ -248,8 +308,28 @@ function exportExcel(){let total=rows.reduce((s,r)=>s+(amount(r)||0),0),missing=
 function downloadBlob(data,name,type){let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function backup(){let payload={app:"SIPRAKAS 2027",school:settings.school,year:settings.year,backupAt:new Date().toISOString(),settings,submissions:rows};downloadBlob(JSON.stringify(payload,null,2),"SIPRAKAS_2027_BACKUP_"+new Date().toISOString().slice(0,10)+".json","application/json");localStorage.setItem("siprakas_last_backup",new Date().toISOString());renderBackup();toast("Backup JSON berhasil dibuat")}
 async function restore(file){try{let data=JSON.parse(await file.text());if(!Array.isArray(data.submissions)||!data.settings)throw Error("Struktur backup tidak valid");if(!confirm(`Restore akan mengganti ${rows.length} data saat ini dengan ${data.submissions.length} data dari backup. Lanjutkan?`))return;backup();await clearStore();for(let r of data.submissions)await put(r);settings=data.settings;await setMeta("settings",settings);rows=await getAll();fillSettings();refreshLists();renderAllViews();toast("Restore berhasil")}catch(e){toast("Restore gagal: "+e.message)}}
-function fillSettings(){$("#setSchool").value=settings.school;$("#setYear").value=settings.year;$("#setTeachers").value=settings.teachers.join("\n");$("#setUnits").value=settings.units.join("\n");$("#setBos").value=settings.bos.join("\n")}
-function initEvents(){document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>showPage(b.dataset.page));$("#mobileMenu").onclick=()=>$("#sidebar").classList.toggle("open");$("#quickTop").onclick=()=>showPage("quick");$("#backupTop").onclick=()=>backup();$("#addRow").onclick=()=>quickRow();$("#quickRows").addEventListener("click",e=>{if(e.target.closest(".remove")){e.target.closest(".qrow").remove();if(!$("#quickRows .qrow"))quickRow()}});$("#saveQuick").onclick=saveQuick;$("#clearQuick").onclick=()=>{$("#qTeacher").value="";$("#quickRows").innerHTML="";quickRow()};$("#newFromAll").onclick=()=>showPage("quick");["allSearch","allType","allStatus","recapSearch","teacherSearch","teacherType","missingFilter","missingSearch","verifyFilter","verifySearch"].forEach(id=>$("#"+id).addEventListener("input",renderAllViews));$("#closeModal").onclick=$("#cancelEdit").onclick=()=>$("#editModal").classList.remove("show");$("#saveEdit").onclick=saveEdit;$("#saveSettings").onclick=saveSettings;$("#exportExcel").onclick=exportExcel;$("#exportJson").onclick=()=>downloadBlob(JSON.stringify({app:"SIPRAKAS 2027",school:settings.school,year:settings.year,exportedAt:new Date().toISOString(),submissions:rows},null,2),"SIPRAKAS_2027_DATA_"+new Date().toISOString().slice(0,10)+".json","application/json");$("#backupJson").onclick=backup;$("#restoreFile").onchange=e=>e.target.files[0]&&restore(e.target.files[0]);$("#wipeData").onclick=async()=>{if(confirm("Hapus seluruh data pengajuan dari browser? Tindakan ini tidak dapat dibatalkan tanpa backup.")){await clearStore();rows=[];renderAllViews();toast("Seluruh data pengajuan dihapus")}}}
+function applyIdentity(){
+  document.title=`SIPRAKAS ${settings.year||2027} — ${settings.school||DEFAULT.school}`;
+  $("#brandSchool").textContent=settings.school||DEFAULT.school;
+  $("#pageDesc").textContent=`Ringkasan pengajuan RKAS Tahun Anggaran ${settings.year}.`;
+  $("#brandAppName").textContent=`SIPRAKAS ${settings.year}`;
+  let b=$("#brandLogo");
+  if(settings.logoData){b.outerHTML=`<img id="brandLogo" class="brand-logo-img" src="${settings.logoData}" alt="Logo sekolah">`;}
+  else {b.outerHTML='<div id="brandLogo" class="logo">SP</div>';}
+}
+function fillSettings(){
+  $("#setSchool").value=settings.school||DEFAULT.school;
+  $("#setYear").value=settings.year||2027;
+  $("#setTeachers").value=(settings.teachers||[]).join("\n");
+  $("#setUnits").value=(settings.units||[]).join("\n");
+  $("#setBos").value=(settings.bos||[]).join("\n");
+  $("#logoPreview").src=settings.logoData||"";
+  $("#logoPreview").style.visibility=settings.logoData?"visible":"hidden";
+  applyIdentity();
+}
+async function fileToDataURL(file){return new Promise((res,rej)=>{let fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error||new Error("Gagal membaca logo"));fr.readAsDataURL(file)})}
+
+function initEvents(){document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>showPage(b.dataset.page));$("#mobileMenu").onclick=()=>$("#sidebar").classList.toggle("open");$("#quickTop").onclick=()=>showPage("quick");$("#backupTop").onclick=()=>backup();$("#addRow").onclick=()=>quickRow();$("#quickRows").addEventListener("click",e=>{if(e.target.closest(".remove")){e.target.closest(".qrow").remove();if(!$("#quickRows .qrow"))quickRow()}});$("#saveQuick").onclick=saveQuick;$("#clearQuick").onclick=()=>{$("#qTeacher").value="";$("#quickRows").innerHTML="";quickRow()};$("#newFromAll").onclick=()=>showPage("quick");["allSearch","allType","allStatus","recapSearch","teacherSearch","teacherType","missingFilter","missingSearch","verifyFilter","verifySearch"].forEach(id=>$("#"+id).addEventListener("input",renderAllViews));$("#closeModal").onclick=$("#cancelEdit").onclick=()=>$("#editModal").classList.remove("show");$("#saveEdit").onclick=saveEdit;$("#setLogo").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{settings.logoData=await fileToDataURL(f);$("#logoPreview").src=settings.logoData;$("#logoPreview").style.visibility="visible";applyIdentity()}catch(err){toast("Logo gagal dimuat: "+err.message)}};$("#clearLogo").onclick=()=>{settings.logoData="";$("#setLogo").value="";$("#logoPreview").src="";$("#logoPreview").style.visibility="hidden";applyIdentity()};$("#saveSettings").onclick=saveSettings;$("#exportExcel").onclick=exportExcel;$("#exportJson").onclick=()=>downloadBlob(JSON.stringify({app:"SIPRAKAS 2027",school:settings.school,year:settings.year,exportedAt:new Date().toISOString(),submissions:rows},null,2),"SIPRAKAS_2027_DATA_"+new Date().toISOString().slice(0,10)+".json","application/json");$("#backupJson").onclick=backup;$("#restoreFile").onchange=e=>e.target.files[0]&&restore(e.target.files[0]);$("#wipeData").onclick=async()=>{if(confirm("Hapus seluruh data pengajuan dari browser? Tindakan ini tidak dapat dibatalkan tanpa backup.")){await clearStore();rows=[];renderAllViews();toast("Seluruh data pengajuan dihapus")}}}
 async function init(){await openDB();settings=await getMeta("settings")||DEFAULT;rows=await getAll();refreshLists();fillSettings();initEvents();quickRow();renderAllViews();showPage("dashboard")}
 init().catch(e=>{console.error(e);alert("Aplikasi gagal dimuat: "+e.message)});
 })();
